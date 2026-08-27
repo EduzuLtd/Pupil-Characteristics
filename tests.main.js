@@ -112,4 +112,22 @@ runTests(function () {
   var ehc = decoded.filter(function (r) { return r.filters.sen_provision === 'Education, health and care plan'; })[0];
   assertClose('decodeRows EHC value', ehc.values.pupil_percent.n, 3.51088699954, 1e-6);
   assertEqual('decodeRows period', ehc.period, '2025/2026');
+
+  // regions.js
+  var R = window.PC_REGIONS;
+  assertEqual('REGIONS length', R.REGIONS.length, 9);
+  assertEqual('REGIONS[6]', R.REGIONS[6], 'London');
+  var total = R.REGIONS.reduce(function (acc, r) { return acc + R.REGION_TO_LAS[r].length; }, 0);
+  assertEqual('total LA count', total, 153);
+  assertEqual('London LA count', R.REGION_TO_LAS['London'].length, 33);
+  assert('Hertfordshire in East of England',
+    R.REGION_TO_LAS['East of England'].indexOf('Hertfordshire') !== -1);
+  assert('every region has a non-empty LA array',
+    R.REGIONS.every(function (r) {
+      return Array.isArray(R.REGION_TO_LAS[r]) && R.REGION_TO_LAS[r].length > 0 &&
+        R.REGION_TO_LAS[r].every(function (n) { return typeof n === 'string' && n.length > 0; });
+    }));
+  var flat = [];
+  R.REGIONS.forEach(function (r) { flat = flat.concat(R.REGION_TO_LAS[r]); });
+  assertEqual('no duplicate LA names', flat.length, new Set(flat).size);
 });

@@ -1,16 +1,62 @@
 # Pupil Characteristics by Region
 
-Dynamic web app reproducing the `Pupil characteristics by Region` Excel workbook.
-Pulls figures live from the DfE Explore Education Statistics (EES) public API.
+A no-build static web app that reproduces the `Pupil characteristics by Region`
+Excel workbook. It pulls SEN, free-school-meal and first-language figures **live**
+from the DfE [Explore Education Statistics](https://explore-education-statistics.service.gov.uk/)
+public API, for a chosen academic year and geography (National / Region / Local
+authority).
 
 ## Run locally
 
 ```
-pwsh -NoProfile -ExecutionPolicy Bypass -File serve.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File serve.ps1
 ```
 
-Then open http://localhost:8891/
+(`pwsh -File serve.ps1` also works if PowerShell 7 is installed.)
 
-## Status
+Open http://localhost:8891/ — the app calls the EES API directly from the browser
+(CORS is enabled on the API).
 
-Under construction — see `docs/superpowers/plans/2026-08-27-pupil-characteristics-web-app.md`.
+## Tests
+
+Open http://localhost:8891/tests.html — pure functions in `calc.js` and `ees.js`
+are checked with an in-page assertion harness. Green when the last line reads
+`… 0 failed`. `smoke.html` runs one live query end-to-end.
+
+## How it works
+
+| File | Role |
+|---|---|
+| `config.js` | API base URL + the three EES dataset IDs |
+| `ees.js` | the only file that calls the API: meta load + cache, query, decode |
+| `calc.js` | pure logic: geo-level derivation, phase-label mapping, pivot, table assembly |
+| `regions.js` | static region → local-authority lookup |
+| `app.js` | selectors → queries → table render |
+
+Three `POST /data-sets/{id}/query` calls populate one table render (SEN, FSM,
+first language). Meta responses are cached in `sessionStorage`.
+
+### The four metrics
+
+| Column | Source | Definition |
+|---|---|---|
+| SEN: EHC plan | SEN dataset | `pupil_percent`, `sen_provision = Education, health and care plan`, `hospital_school = Total`, `establishment_type = Total` |
+| SEN: SEN support | SEN dataset | as above, `sen_provision = SEN support / SEN without an EHC plan` |
+| FSM eligible | FSM dataset | `pupil_percent`, `fsm_breakdown = FSM eligible - performance table metric`, `fsm_eligibility = FSM eligible` |
+| First language other than English | first-language dataset | computed: `other ÷ (English + other + Unknown) × 100` (the dataset has no percentage indicator); all school-characteristic dimensions pinned to `Total` |
+
+## Refreshing dataset IDs
+
+DfE occasionally republishes datasets under new IDs. To update:
+
+1. `GET https://api.education.gov.uk/statistics/v1/publications/f657afb4-8f4a-427d-a683-15f11a2aefb5/data-sets`
+   (SEN) and `.../publications/a91d9e05-be82-474c-85ae-4913158406d0/data-sets`
+   (Schools, pupils and their characteristics).
+2. Find the datasets titled like *"Pupils in all schools, by type of SEN provision"*,
+   *"…number of pupils by fsm eligibility"*, and *"School characteristics by first language"*.
+3. Put their `id` values into `config.js`.
+4. Reload `tests.html` and `smoke.html` to confirm.
+
+## Deploy
+
+Push to `main` on GitHub → Netlify auto-deploys (`netlify.toml`: publish `.`, no build).

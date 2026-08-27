@@ -91,11 +91,12 @@ runTests(function () {
     indicatorIds: ['indX'],
     pageSize: 50
   });
-  assertEqual('buildQueryBody and-clause count', body.criteria.and.length, 5);
+  assertEqual('buildQueryBody and-clause count', body.criteria.and.length, 6);
   assertEqual('buildQueryBody eq first', body.criteria.and[0].filters.eq, 'fA');
   assertEqual('buildQueryBody in group', body.criteria.and[2].filters.in.join(','), 'g1,g2');
-  assertEqual('buildQueryBody location', body.criteria.and[3].locations.eq.id, 'locX');
-  assertEqual('buildQueryBody time', body.criteria.and[4].timePeriods.eq.period, '2025/2026');
+  assertEqual('buildQueryBody geographicLevels clause', body.criteria.and[3].geographicLevels.eq, 'LA');
+  assertEqual('buildQueryBody location', body.criteria.and[4].locations.eq.id, 'locX');
+  assertEqual('buildQueryBody time', body.criteria.and[5].timePeriods.eq.period, '2025/2026');
   assertEqual('buildQueryBody pageSize', body.pageSize, 50);
   assertEqual('buildQueryBody indicators', body.indicators.join(','), 'indX');
 

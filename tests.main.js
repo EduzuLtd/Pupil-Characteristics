@@ -59,4 +59,56 @@ runTests(function () {
   assert('independent row present', !!independent);
   assertEqual('independent fsm cell is n/a', independent.cells[2].raw, 'n/a');
   assertEqual('table rows in canonical order first', table[0].phase, 'Independent school');
+
+  // ees.js pure helpers
+  var E = window.PC_EES;
+  var M = window.PC_FIXRAW.senMeta;
+
+  assertEqual('parseValue numeric', E.parseValue('3.5').n, 3.5);
+  assertEqual('parseValue numeric raw kept', E.parseValue('3.50').raw, '3.50');
+  assertEqual('parseValue suppressed c', E.parseValue('c').n, null);
+  assertEqual('parseValue null', E.parseValue(null).n, null);
+
+  assert('resolveIndicatorId pupil_percent', typeof E.resolveIndicatorId(M, 'pupil_percent') === 'string');
+  assert('resolveFilterOptionId total', typeof E.resolveFilterOptionId(M, 'hospital_school', 'Total') === 'string');
+  var threw = false;
+  try { E.resolveFilterOptionId(M, 'hospital_school', 'Nope'); } catch (e) { threw = true; }
+  assert('resolveFilterOptionId throws on miss', threw);
+  assert('resolveLocationId Herts', typeof E.resolveLocationId(M, 'LA', 'Hertfordshire') === 'string');
+  assert('locationOptions NAT non-empty', E.locationOptions(M, 'NAT').length >= 1);
+  assertEqual('locationOptions unknown level', E.locationOptions(M, 'ZZZ').length, 0);
+  assert('timePeriodOptions has 2025/2026',
+    E.timePeriodOptions(M).some(function (t) { return t.period === '2025/2026'; }));
+
+  assert('allFilterOptionIds phase non-empty', E.allFilterOptionIds(M, 'phase_type_grouping').length >= 1);
+  assertEqual('allFilterOptionIds unknown column', E.allFilterOptionIds(M, 'no_such_col').length, 0);
+
+  var body = E.buildQueryBody({
+    eqFilterIds: ['fA', 'fB'],
+    inFilterIdGroups: [['g1', 'g2']],
+    location: { level: 'LA', id: 'locX' },
+    timePeriod: { period: '2025/2026', code: 'AY' },
+    indicatorIds: ['indX'],
+    pageSize: 50
+  });
+  assertEqual('buildQueryBody and-clause count', body.criteria.and.length, 5);
+  assertEqual('buildQueryBody eq first', body.criteria.and[0].filters.eq, 'fA');
+  assertEqual('buildQueryBody in group', body.criteria.and[2].filters.in.join(','), 'g1,g2');
+  assertEqual('buildQueryBody location', body.criteria.and[3].locations.eq.id, 'locX');
+  assertEqual('buildQueryBody time', body.criteria.and[4].timePeriods.eq.period, '2025/2026');
+  assertEqual('buildQueryBody pageSize', body.pageSize, 50);
+  assertEqual('buildQueryBody indicators', body.indicators.join(','), 'indX');
+
+  var decoded = E.decodeRows(M, window.PC_FIXRAW.senQuery);
+  assert('decodeRows returns rows', decoded.length >= 2);
+  assert('decodeRows has phase label',
+    decoded.every(function (r) { return r.filters.phase_type_grouping === 'State-funded secondary'; }));
+  assert('decodeRows has both provisions',
+    decoded.map(function (r) { return r.filters.sen_provision; }).sort().join('|') ===
+    ['Education, health and care plan', 'SEN support / SEN without an EHC plan'].join('|'));
+  assert('decodeRows value parsed to number',
+    decoded.every(function (r) { return typeof r.values.pupil_percent.n === 'number'; }));
+  var ehc = decoded.filter(function (r) { return r.filters.sen_provision === 'Education, health and care plan'; })[0];
+  assertClose('decodeRows EHC value', ehc.values.pupil_percent.n, 3.51088699954, 1e-6);
+  assertEqual('decodeRows period', ehc.period, '2025/2026');
 });

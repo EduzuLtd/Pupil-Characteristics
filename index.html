@@ -8,7 +8,25 @@
 </head>
 <body>
   <h1>Pupil Characteristics by Region</h1>
+  <p class="src">Live data from the DfE <a href="https://explore-education-statistics.service.gov.uk/" rel="noopener">Explore Education Statistics</a> API.</p>
+
+  <div id="banner" class="banner" role="status" hidden></div>
+
+  <form id="filters" class="filters" autocomplete="off">
+    <label>Academic year <select id="year"></select></label>
+    <label>Region <select id="region"></select></label>
+    <label>Local authority <select id="la"></select></label>
+  </form>
+
   <p id="boot">Loading…</p>
+  <div id="results"></div>
+
+  <p class="note">
+    Percentages are the published values, except “first language other than English”,
+    which is computed as pupils with a first language other than English divided by all
+    pupils (English + other + unknown). A phase type with no published data for the
+    current selection is shown as <code>n/a</code> or omitted.
+  </p>
 
   <script src="config.js"></script>
   <script src="calc.js"></script>
@@ -17,9 +35,7 @@
   <script src="app.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
-      if (window.PC_APP && typeof window.PC_APP.init === 'function') {
-        window.PC_APP.init();
-      }
+      window.PC_APP.init();
     });
   </script>
 </body>

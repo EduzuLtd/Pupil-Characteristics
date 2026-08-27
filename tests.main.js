@@ -20,4 +20,16 @@ runTests(function () {
   assertEqual('canonicalPhase identity', C.canonicalPhase('State-funded primary'),
     'State-funded primary');
   assertEqual('canonicalPhase unknown passthrough', C.canonicalPhase('Total'), 'Total');
+
+  // computeLangPercent
+  assertClose('lang pct herts secondary',
+    C.computeLangPercent({ english: 79867, other: 15009, unknown: 513 }),
+    15.73451865519085, 1e-9);
+  assertClose('lang pct no unknown key',
+    C.computeLangPercent({ english: 90, other: 10 }),
+    10, 1e-9);
+  assertEqual('lang pct zero denom',
+    C.computeLangPercent({ english: 0, other: 0, unknown: 0 }), null);
+  assertEqual('lang pct missing other',
+    C.computeLangPercent({ english: 100, unknown: 5 }), null);
 });

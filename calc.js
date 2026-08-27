@@ -33,11 +33,23 @@
     return PHASE_ALIASES[label] || label;
   }
 
+  function num(v) { return (typeof v === 'number' && isFinite(v)) ? v : 0; }
+
+  function computeLangPercent(counts) {
+    counts = counts || {};
+    if (counts.other == null) { return null; }
+    var other = num(counts.other);
+    var denom = num(counts.english) + other + num(counts.unknown);
+    if (denom === 0) { return null; }
+    return (other / denom) * 100;
+  }
+
   window.PC_CALC = {
     CANONICAL_PHASES: CANONICAL_PHASES,
     PHASE_ALIASES: PHASE_ALIASES,
     METRICS: METRICS,
     deriveGeoLevel: deriveGeoLevel,
-    canonicalPhase: canonicalPhase
+    canonicalPhase: canonicalPhase,
+    computeLangPercent: computeLangPercent
   };
 })();

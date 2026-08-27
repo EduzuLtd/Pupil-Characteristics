@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pupil Characteristics by Region</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <h1>Pupil Characteristics by Region</h1>
+  <p id="boot">Loading…</p>
+
+  <script src="config.js"></script>
+  <script src="calc.js"></script>
+  <script src="regions.js"></script>
+  <script src="ees.js"></script>
+  <script src="app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      if (window.PC_APP && typeof window.PC_APP.init === 'function') {
+        window.PC_APP.init();
+      }
+    });
+  </script>
+</body>
+</html>

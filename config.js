@@ -1,0 +1,8 @@
+window.PC_CONFIG = {
+  apiBase: 'https://api.education.gov.uk/statistics/v1',
+  datasets: {
+    sen: '019df85e-ab00-7458-a4ff-b381997776cb',
+    fsm: '019e7404-df19-71ce-90a8-f2e3db7dd7fa',
+    language: '019e7444-74bf-776b-ac5d-77b929ebfcba'
+  }
+};

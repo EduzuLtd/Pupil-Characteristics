@@ -6,32 +6,36 @@ from the DfE [Explore Education Statistics](https://explore-education-statistics
 public API, for a chosen academic year and geography (National / Region / Local
 authority).
 
+The app itself lives in [`app/`](app/) (that's what Netlify publishes); `serve.ps1`,
+`netlify.toml`, `README.md` and `docs/` stay at the repo root.
+
 ## Run locally
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File serve.ps1
 ```
 
-(`pwsh -File serve.ps1` also works if PowerShell 7 is installed.)
+(`pwsh -File serve.ps1` also works if PowerShell 7 is installed.) It serves the
+`app/` directory.
 
 Open http://localhost:8891/ — the app calls the EES API directly from the browser
 (CORS is enabled on the API).
 
 ## Tests
 
-Open http://localhost:8891/tests.html — pure functions in `calc.js` and `ees.js`
-are checked with an in-page assertion harness. Green when the last line reads
-`… 0 failed`. `smoke.html` runs one live query end-to-end.
+Open http://localhost:8891/tests.html — pure functions in `app/calc.js` and
+`app/ees.js` are checked with an in-page assertion harness. Green when the last
+line reads `… 0 failed`. `smoke.html` runs one live query end-to-end.
 
 ## How it works
 
 | File | Role |
 |---|---|
-| `config.js` | API base URL + the three EES dataset IDs |
-| `ees.js` | the only file that calls the API: meta load + cache, query, decode |
-| `calc.js` | pure logic: geo-level derivation, phase-label mapping, pivot, table assembly |
-| `regions.js` | static region → local-authority lookup |
-| `app.js` | selectors → queries → table render |
+| `app/config.js` | API base URL + the three EES dataset IDs |
+| `app/ees.js` | the only file that calls the API: meta load + cache, query, decode |
+| `app/calc.js` | pure logic: geo-level derivation, phase-label mapping, pivot, table assembly |
+| `app/regions.js` | static region → local-authority lookup |
+| `app/app.js` | selectors → queries → table render |
 
 Three `POST /data-sets/{id}/query` calls populate one table render (SEN, FSM,
 first language). Meta responses are cached in `sessionStorage`.
@@ -54,9 +58,9 @@ DfE occasionally republishes datasets under new IDs. To update:
    (Schools, pupils and their characteristics).
 2. Find the datasets titled like *"Pupils in all schools, by type of SEN provision"*,
    *"…number of pupils by fsm eligibility"*, and *"School characteristics by first language"*.
-3. Put their `id` values into `config.js`.
+3. Put their `id` values into `app/config.js`.
 4. Reload `tests.html` and `smoke.html` to confirm.
 
 ## Deploy
 
-Push to `main` on GitHub → Netlify auto-deploys (`netlify.toml`: publish `.`, no build).
+Push to `main` on GitHub → Netlify auto-deploys (`netlify.toml`: publish `app`, no build).

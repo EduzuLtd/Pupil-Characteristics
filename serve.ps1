@@ -1,6 +1,6 @@
 param([int]$Port = 8891)
 
-$root = $PSScriptRoot
+$root = Join-Path $PSScriptRoot 'app'
 $listener = [System.Net.HttpListener]::new()
 $listener.Prefixes.Add("http://localhost:$Port/")
 $listener.Start()

@@ -93,8 +93,59 @@
     });
   }
 
+  var META_MEM = {};
+
+  function cacheGet(id) {
+    if (META_MEM[id]) { return META_MEM[id]; }
+    try {
+      var s = window.sessionStorage.getItem('pc_meta_' + id);
+      if (s) { META_MEM[id] = JSON.parse(s); return META_MEM[id]; }
+    } catch (e) { /* sessionStorage unavailable */ }
+    return null;
+  }
+
+  function cacheSet(id, meta) {
+    META_MEM[id] = meta;
+    try { window.sessionStorage.setItem('pc_meta_' + id, JSON.stringify(meta)); } catch (e) { /* ignore */ }
+  }
+
+  function loadMeta(datasetId) {
+    var hit = cacheGet(datasetId);
+    if (hit) { return Promise.resolve(hit); }
+    return fetch(CFG.apiBase + '/data-sets/' + datasetId + '/meta').then(function (r) {
+      if (!r.ok) { throw new Error('meta ' + datasetId + ': HTTP ' + r.status); }
+      return r.json();
+    }).then(function (meta) { cacheSet(datasetId, meta); return meta; });
+  }
+
+  function loadAllMeta() {
+    var d = CFG.datasets;
+    return Promise.all([loadMeta(d.sen), loadMeta(d.fsm), loadMeta(d.language)]).then(function (a) {
+      return { sen: a[0], fsm: a[1], language: a[2] };
+    });
+  }
+
+  function runQuery(datasetId, body) {
+    return fetch(CFG.apiBase + '/data-sets/' + datasetId + '/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok) {
+          var detail = (j && j.errors) ? JSON.stringify(j.errors) : ('HTTP ' + r.status);
+          throw new Error('query ' + datasetId + ': ' + detail);
+        }
+        return j;
+      });
+    });
+  }
+
   window.PC_EES = {
     parseValue: parseValue,
+    loadMeta: loadMeta,
+    loadAllMeta: loadAllMeta,
+    runQuery: runQuery,
     resolveFilterOptionId: resolveFilterOptionId,
     resolveIndicatorId: resolveIndicatorId,
     resolveLocationId: resolveLocationId,

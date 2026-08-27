@@ -32,4 +32,31 @@ runTests(function () {
     C.computeLangPercent({ english: 0, other: 0, unknown: 0 }), null);
   assertEqual('lang pct missing other',
     C.computeLangPercent({ english: 100, unknown: 5 }), null);
+
+  // pivotRows
+  var senPivot = C.pivotRows('sen', window.PC_FIX.senRows);
+  assertClose('pivot sen EHC secondary', senPivot.get('State-funded secondary').senEhc.n, 3.51088699954, 1e-9);
+  assertClose('pivot sen support secondary', senPivot.get('State-funded secondary').senSupport.n, 13.50994349453, 1e-9);
+  assert('pivot sen has Independent', senPivot.has('Independent school'));
+
+  var fsmPivot = C.pivotRows('fsm', window.PC_FIX.fsmRows);
+  assertClose('pivot fsm secondary', fsmPivot.get('State-funded secondary').fsmEligible.n, 17.2617965564703, 1e-9);
+  assert('pivot fsm aliased AP', fsmPivot.has('State-funded alternative provision'));
+
+  var langPivot = C.pivotRows('language', window.PC_FIX.langRows);
+  assertClose('pivot lang secondary', langPivot.get('State-funded secondary').eal.n, 15.73451865519085, 1e-7);
+
+  // assembleTable
+  var table = C.assembleTable({ sen: senPivot, fsm: fsmPivot, language: langPivot });
+  var secondary = table.filter(function (r) { return r.phase === 'State-funded secondary'; })[0];
+  assert('table has secondary row', !!secondary);
+  assertEqual('secondary cell count', secondary.cells.length, 4);
+  assertClose('secondary senEhc cell', secondary.cells[0].n, 3.51088699954, 1e-9);
+  assertClose('secondary eal cell', secondary.cells[3].n, 15.73451865519085, 1e-7);
+  var nursery = table.filter(function (r) { return r.phase === 'State-funded nursery'; })[0];
+  assert('empty phase omitted (nursery)', !nursery);
+  var independent = table.filter(function (r) { return r.phase === 'Independent school'; })[0];
+  assert('independent row present', !!independent);
+  assertEqual('independent fsm cell is n/a', independent.cells[2].raw, 'n/a');
+  assertEqual('table rows in canonical order first', table[0].phase, 'Independent school');
 });

@@ -4,10 +4,37 @@
   try {
     var E = window.PC_EES;
     var C = window.PC_CONFIG;
+    var R = window.PC_REGIONS;
     var metas = await E.loadAllMeta();
     log('loadAllMeta OK: sen filters=' + metas.sen.filters.length +
         ' fsm filters=' + metas.fsm.filters.length +
         ' language filters=' + metas.language.filters.length);
+
+    // Live cross-check: every region / LA name in regions.js must exist in EACH
+    // dataset's location metadata. (Historical extras in the API that are not in
+    // our map are fine; our-map-not-in-API is a failure.)
+    var mappedLAs = [];
+    R.REGIONS.forEach(function (r) { mappedLAs = mappedLAs.concat(R.REGION_TO_LAS[r]); });
+    var metaNames = { sen: metas.sen, fsm: metas.fsm, language: metas.language };
+    var crossCheckFailed = false;
+    Object.keys(metaNames).forEach(function (key) {
+      if (crossCheckFailed) { return; }
+      var meta = metaNames[key];
+      var apiLA = {};
+      E.locationOptions(meta, 'LA').forEach(function (o) { apiLA[o.label] = 1; });
+      var apiREG = {};
+      E.locationOptions(meta, 'REG').forEach(function (o) { apiREG[o.label] = 1; });
+      var missingLA = mappedLAs.filter(function (n) { return !apiLA[n]; });
+      var missingREG = R.REGIONS.filter(function (n) { return !apiREG[n]; });
+      if (missingLA.length || missingREG.length) {
+        crossCheckFailed = true;
+        log('SMOKE FAIL: ' + key + ' missing LA/REG: ' +
+            missingLA.concat(missingREG).join(', '));
+      }
+    });
+    if (crossCheckFailed) { return; }
+    log('REGION/LA CROSS-CHECK OK: ' + mappedLAs.length +
+        ' LA names + ' + R.REGIONS.length + ' region names present in all 3 metas');
 
     var natLabel = E.locationOptions(metas.sen, 'NAT')[0].label;
     log('NAT location label = "' + natLabel + '"');
@@ -80,7 +107,7 @@
     }
     if (Math.abs(secEhc.values.pupil_percent.n - 3.51088699954) > 1e-6) {
       log('SMOKE FAIL: multiphase secondary EHC % = ' + secEhc.values.pupil_percent.n +
-          ' (expected ~3.51088699954)');
+          ' — value drifted vs the workbook baseline (3.51088699954); reconcile against the source');
       return;
     }
     log('MULTIPHASE OK: ' + mpRows.length + ' LA row(s); secondary EHC % = ' +

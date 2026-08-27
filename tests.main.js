@@ -32,6 +32,12 @@ runTests(function () {
     C.computeLangPercent({ english: 0, other: 0, unknown: 0 }), null);
   assertEqual('lang pct missing other',
     C.computeLangPercent({ english: 100, unknown: 5 }), null);
+  // suppressed component (explicit null) -> not a number, even though `other` is fine
+  assertEqual('lang pct suppressed english component',
+    C.computeLangPercent({ english: null, other: 100, unknown: 0 }), null);
+  // absent component (undefined) still counts as 0
+  assertEqual('lang pct only other present',
+    C.computeLangPercent({ other: 100 }), 100);
 
   // pivotRows
   var senPivot = C.pivotRows('sen', window.PC_FIX.senRows);
@@ -46,6 +52,35 @@ runTests(function () {
   var langPivot = C.pivotRows('language', window.PC_FIX.langRows);
   assertClose('pivot lang secondary', langPivot.get('State-funded secondary').eal.n, 15.73451865519085, 1e-7);
 
+  // pivotRows duplicate-detection (I4): a collapsed cross-product would otherwise
+  // write two differing values to one (phase, slot) and silently keep the last.
+  var senDupRows = [
+    { filters: { phase_type_grouping: 'State-funded secondary', sen_provision: 'Education, health and care plan' },
+      values: { pupil_percent: { n: 3.5, raw: '3.5' } } },
+    { filters: { phase_type_grouping: 'State-funded secondary', sen_provision: 'Education, health and care plan' },
+      values: { pupil_percent: { n: 9.9, raw: '9.9' } } }
+  ];
+  var senDupThrew = false;
+  try { C.pivotRows('sen', senDupRows); } catch (e) { senDupThrew = /duplicate sen row/.test(e.message); }
+  assert('pivotRows throws on conflicting duplicate sen row', senDupThrew);
+
+  var senSameOk = true;
+  try {
+    C.pivotRows('sen', [senDupRows[0], senDupRows[0]]);
+  } catch (e) { senSameOk = false; }
+  assert('pivotRows tolerates identical duplicate sen row', senSameOk);
+
+  var langDupThrew = false;
+  try {
+    C.pivotRows('language', [
+      { filters: { phase_type_grouping: 'State-funded secondary', first_language: 'Unknown' },
+        values: { pupil_count: { n: 100, raw: '100' } } },
+      { filters: { phase_type_grouping: 'State-funded secondary', first_language: 'Unknown' },
+        values: { pupil_count: { n: 200, raw: '200' } } }
+    ]);
+  } catch (e) { langDupThrew = /duplicate language row/.test(e.message); }
+  assert('pivotRows throws on conflicting duplicate language slot', langDupThrew);
+
   // assembleTable
   var table = C.assembleTable({ sen: senPivot, fsm: fsmPivot, language: langPivot });
   var secondary = table.filter(function (r) { return r.phase === 'State-funded secondary'; })[0];
@@ -59,6 +94,29 @@ runTests(function () {
   assert('independent row present', !!independent);
   assertEqual('independent fsm cell is n/a', independent.cells[2].raw, 'n/a');
   assertEqual('table rows in canonical order first', table[0].phase, 'Independent school');
+
+  // assembleTable (I5): a phase label that maps to no canonical row is warned
+  // about (console.warn) but does not break the table.
+  var weirdSen = new Map();
+  weirdSen.set('State-funded secondary', { senEhc: { n: 1, raw: '1' }, senSupport: { n: 2, raw: '2' } });
+  weirdSen.set('Brand-new phase label', { senEhc: { n: 9, raw: '9' } });
+  var warnCalls = [];
+  var origWarn = console.warn;
+  console.warn = function (m) { warnCalls.push(String(m)); };
+  var weirdTable;
+  try {
+    weirdTable = C.assembleTable({ sen: weirdSen, fsm: new Map(), language: new Map() });
+  } finally {
+    console.warn = origWarn;
+  }
+  assert('assembleTable warns on unmapped phase label',
+    warnCalls.some(function (w) {
+      return /unmapped phase label/.test(w) && /Brand-new phase label/.test(w);
+    }));
+  assert('assembleTable still builds mapped rows despite unmapped phase',
+    weirdTable.some(function (r) { return r.phase === 'State-funded secondary'; }));
+  assert('assembleTable drops the unmapped phase from output',
+    !weirdTable.some(function (r) { return r.phase === 'Brand-new phase label'; }));
 
   // ees.js pure helpers
   var E = window.PC_EES;
@@ -112,6 +170,25 @@ runTests(function () {
   var ehc = decoded.filter(function (r) { return r.filters.sen_provision === 'Education, health and care plan'; })[0];
   assertClose('decodeRows EHC value', ehc.values.pupil_percent.n, 3.51088699954, 1e-6);
   assertEqual('decodeRows period', ehc.period, '2025/2026');
+
+  // decodeRows (M4): option ids are only unique within their own filter — two
+  // filters can reuse the same opaque id for different labels. Decode must key
+  // by filter id, not by a flat option-id map.
+  var collideMeta = {
+    filters: [
+      { id: 'fCol1', column: 'col_a', options: [{ id: 'DUP', label: 'A-label' }] },
+      { id: 'fCol2', column: 'col_b', options: [{ id: 'DUP', label: 'B-label' }] }
+    ],
+    indicators: [{ id: 'iX', column: 'val' }]
+  };
+  var collideRows = E.decodeRows(collideMeta, {
+    results: [{ geographicLevel: 'NAT', timePeriod: { period: '2025/2026' },
+      filters: { fCol1: 'DUP', fCol2: 'DUP' }, values: { iX: '5' } }]
+  });
+  assertEqual('decodeRows resolves colliding option id per filter (col_a)',
+    collideRows[0].filters.col_a, 'A-label');
+  assertEqual('decodeRows resolves colliding option id per filter (col_b)',
+    collideRows[0].filters.col_b, 'B-label');
 
   // regions.js
   var R = window.PC_REGIONS;

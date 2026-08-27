@@ -67,9 +67,13 @@
   }
 
   function decodeRows(meta, apiJson) {
-    var optionIdToColLabel = {};
+    // Keyed by FILTER id, not option id: opaque 5-char option ids are only unique
+    // within their own filter and can collide across filters.
+    var filterById = {};
     (meta.filters || []).forEach(function (f) {
-      (f.options || []).forEach(function (o) { optionIdToColLabel[o.id] = { column: f.column, label: o.label }; });
+      var optionsById = {};
+      (f.options || []).forEach(function (o) { optionsById[o.id] = o.label; });
+      filterById[f.id] = { column: f.column, optionsById: optionsById };
     });
     var indIdToCol = {};
     (meta.indicators || []).forEach(function (i) { indIdToCol[i.id] = i.column; });
@@ -77,8 +81,10 @@
     return (apiJson.results || []).map(function (row) {
       var filters = {};
       Object.keys(row.filters || {}).forEach(function (fid) {
-        var hit = optionIdToColLabel[row.filters[fid]];
-        if (hit) { filters[hit.column] = hit.label; }
+        var fdef = filterById[fid];
+        if (!fdef) { return; }
+        var label = fdef.optionsById[row.filters[fid]];
+        if (label != null) { filters[fdef.column] = label; }
       });
       var values = {};
       Object.keys(row.values || {}).forEach(function (iid) {
@@ -132,11 +138,30 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     }).then(function (r) {
-      return r.json().then(function (j) {
+      return r.text().then(function (text) {
+        var j = null;
+        try { j = text ? JSON.parse(text) : null; } catch (e) { /* non-JSON body */ }
+
         if (!r.ok) {
           var detail = (j && j.errors) ? JSON.stringify(j.errors) : ('HTTP ' + r.status);
           throw new Error('query ' + datasetId + ': ' + detail);
         }
+        if (!j) {
+          throw new Error('query ' + datasetId + ': non-JSON response (HTTP ' + r.status + ')');
+        }
+
+        // Truncation guard: the whole result set must fit one page, or we would
+        // render a table built from a partial answer.
+        if (j.paging && j.paging.totalResults > j.paging.pageSize) {
+          var msg = 'query ' + datasetId + ': ' + j.paging.totalResults +
+            ' results exceed pageSize ' + j.paging.pageSize;
+          if (j.warnings && j.warnings.length) {
+            msg += ' (warnings: ' + JSON.stringify(j.warnings) + ')';
+          }
+          throw new Error(msg);
+        }
+        if (j.warnings && j.warnings.length) { console.warn(datasetId, j.warnings); }
+
         return j;
       });
     });
@@ -154,7 +179,6 @@
     timePeriodOptions: timePeriodOptions,
     allFilterOptionIds: allFilterOptionIds,
     buildQueryBody: buildQueryBody,
-    decodeRows: decodeRows,
-    _cfg: CFG
+    decodeRows: decodeRows
   };
 })();

@@ -10,10 +10,19 @@
     region: 'All',
     la: 'All',
     lastTable: null,
+    lastTableCaption: '',
     seq: 0
   };
 
   function el(id) { return document.getElementById(id); }
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
 
   function showBanner(msg) {
     var b = el('banner');
@@ -52,7 +61,11 @@
     var years = EES.timePeriodOptions(STATE.metas.sen).slice().sort(function (a, b) {
       return a.period < b.period ? 1 : -1;
     });
-    STATE.year = { period: years[0].period, code: years[0].code };
+    STATE.year = {
+      period: years[0].period,
+      code: years[0].code,
+      label: years[0].label || years[0].period
+    };
     fillSelect(el('year'), years.map(function (y) {
       return { value: y.period + '|' + y.code, label: y.label || y.period };
     }), years[0].period + '|' + years[0].code);
@@ -78,16 +91,33 @@
     var label;
     if (level === 'LA') { label = STATE.la; }
     else if (level === 'REG') { label = STATE.region; }
-    else { label = EES.locationOptions(meta, 'NAT')[0].label; }
+    else {
+      var nat = EES.locationOptions(meta, 'NAT')[0];
+      if (!nat) { throw new Error('meta: no NAT (National) location option'); }
+      label = nat.label;
+    }
     return { level: level, id: EES.resolveLocationId(meta, level, label) };
+  }
+
+  // Pin every filter column in `meta` to its "Total" option, EXCEPT the columns
+  // named in `skipCols` (the ones this query deliberately varies, plus any it
+  // already constrains to a specific non-Total value). Derived from meta so a
+  // newly-added DfE dimension is pinned automatically rather than silently
+  // fanning out into a wrong cross-product. If a column that should be pinned has
+  // no "Total" option, resolveFilterOptionId throws and the banner surfaces it.
+  function totalPins(meta, skipCols) {
+    var ids = [];
+    (meta.filters || []).forEach(function (f) {
+      if (skipCols.indexOf(f.column) !== -1) { return; }
+      ids.push(EES.resolveFilterOptionId(meta, f.column, 'Total'));
+    });
+    return ids;
   }
 
   function senBody(meta) {
     return EES.buildQueryBody({
-      eqFilterIds: [
-        EES.resolveFilterOptionId(meta, 'hospital_school', 'Total'),
-        EES.resolveFilterOptionId(meta, 'establishment_type', 'Total')
-      ],
+      // varied: phase_type_grouping, sen_provision
+      eqFilterIds: totalPins(meta, ['phase_type_grouping', 'sen_provision']),
       inFilterIdGroups: [
         [
           EES.resolveFilterOptionId(meta, 'sen_provision', 'Education, health and care plan'),
@@ -102,11 +132,13 @@
   }
 
   function fsmBody(meta) {
+    // varied: phase_type_grouping; explicitly constrained (non-Total): fsm_breakdown, fsm_eligibility
+    var constrained = ['phase_type_grouping', 'fsm_breakdown', 'fsm_eligibility'];
     return EES.buildQueryBody({
       eqFilterIds: [
         EES.resolveFilterOptionId(meta, 'fsm_breakdown', 'FSM eligible - performance table metric'),
         EES.resolveFilterOptionId(meta, 'fsm_eligibility', 'FSM eligible')
-      ],
+      ].concat(totalPins(meta, constrained)),
       inFilterIdGroups: [EES.allFilterOptionIds(meta, 'phase_type_grouping')],
       location: currentLocation(meta),
       timePeriod: STATE.year,
@@ -115,11 +147,9 @@
   }
 
   function languageBody(meta) {
-    var totals = ['academy_flag', 'denomination', 'admissions_policy',
-      'sex_of_school_description', 'urban_rural', 'type_of_establishment']
-      .map(function (c) { return EES.resolveFilterOptionId(meta, c, 'Total'); });
     return EES.buildQueryBody({
-      eqFilterIds: totals,
+      // varied: phase_type_grouping, first_language
+      eqFilterIds: totalPins(meta, ['phase_type_grouping', 'first_language']),
       inFilterIdGroups: [EES.allFilterOptionIds(meta, 'phase_type_grouping')],
       location: currentLocation(meta),
       timePeriod: STATE.year,
@@ -127,15 +157,28 @@
     });
   }
 
+  function tableCaption() {
+    var yearLabel = (STATE.year && (STATE.year.label || STATE.year.period)) || '';
+    var regionLabel = STATE.region === 'All' ? 'All (England)' : STATE.region;
+    var laLabel = STATE.la === 'All' ? 'All' : STATE.la;
+    return yearLabel + ' · ' + regionLabel + ' · ' + laLabel;
+  }
+
   function refresh() {
     var mySeq = ++STATE.seq;
-    clearBanner();
     var m = STATE.metas;
-    return Promise.all([
-      EES.runQuery(CFG.datasets.sen, senBody(m.sen)),
-      EES.runQuery(CFG.datasets.fsm, fsmBody(m.fsm)),
-      EES.runQuery(CFG.datasets.language, languageBody(m.language))
-    ]).then(function (res) {
+    // Build the query bodies INSIDE the promise chain: the *Body() builders call
+    // resolveFilterOptionId / resolveLocationId which throw synchronously on a
+    // label miss. Wrapping here turns such a throw into a rejection the .catch
+    // below can handle, instead of an uncaught exception that leaves a stale
+    // table under the new selection.
+    return Promise.resolve().then(function () {
+      return Promise.all([
+        EES.runQuery(CFG.datasets.sen, senBody(m.sen)),
+        EES.runQuery(CFG.datasets.fsm, fsmBody(m.fsm)),
+        EES.runQuery(CFG.datasets.language, languageBody(m.language))
+      ]);
+    }).then(function (res) {
       if (mySeq !== STATE.seq) { return; }
       var pivots = {
         sen: CALC.pivotRows('sen', EES.decodeRows(m.sen, res[0])),
@@ -143,6 +186,8 @@
         language: CALC.pivotRows('language', EES.decodeRows(m.language, res[2]))
       };
       STATE.lastTable = CALC.assembleTable(pivots);
+      STATE.lastTableCaption = tableCaption();
+      clearBanner();
       renderTable(STATE.lastTable);
     }).catch(function (e) {
       if (mySeq !== STATE.seq) { return; }
@@ -152,7 +197,7 @@
 
   function fmtCell(cell) {
     if (typeof cell.n === 'number') { return cell.n.toFixed(1) + '%'; }
-    return cell.raw || 'n/a';
+    return esc(cell.raw || 'n/a');
   }
 
   function renderTable(rows) {
@@ -161,17 +206,19 @@
       host.innerHTML = '<p>No data reported for this selection.</p>';
       return;
     }
+    var caption = STATE.lastTableCaption
+      ? '<caption>' + esc(STATE.lastTableCaption) + '</caption>' : '';
     var head = '<thead><tr><th>Phase type</th>' +
-      CALC.METRICS.map(function (mm) { return '<th>' + mm.label + '</th>'; }).join('') +
+      CALC.METRICS.map(function (mm) { return '<th>' + esc(mm.label) + '</th>'; }).join('') +
       '</tr></thead>';
     var body = '<tbody>' + rows.map(function (r) {
-      return '<tr><th scope="row">' + r.phase + '</th>' +
+      return '<tr><th scope="row">' + esc(r.phase) + '</th>' +
         r.cells.map(function (c) {
-          var full = (typeof c.n === 'number') ? ' title="' + c.raw + '"' : '';
+          var full = (typeof c.n === 'number') ? ' title="' + esc(c.raw) + '"' : '';
           return '<td' + full + '>' + fmtCell(c) + '</td>';
         }).join('') + '</tr>';
     }).join('') + '</tbody>';
-    host.innerHTML = '<table>' + head + body + '</table>';
+    host.innerHTML = '<table>' + caption + head + body + '</table>';
   }
 
   var debounceTimer = null;
@@ -183,7 +230,12 @@
   function wire() {
     el('year').addEventListener('change', function (e) {
       var parts = e.target.value.split('|');
-      STATE.year = { period: parts[0], code: parts[1] };
+      var opt = e.target.selectedOptions && e.target.selectedOptions[0];
+      STATE.year = {
+        period: parts[0],
+        code: parts[1],
+        label: (opt && opt.textContent) || parts[0]
+      };
       debouncedRefresh();
     });
     el('region').addEventListener('change', function (e) {
@@ -207,7 +259,9 @@
       if (boot) { boot.hidden = true; }
       return refresh();
     }).catch(function (e) {
-      if (boot) { boot.textContent = 'Failed to start: ' + (e && e.message || e); }
+      var msg = 'Failed to start: ' + (e && e.message || e);
+      if (boot) { boot.hidden = false; boot.textContent = msg; }
+      showBanner(msg);
     });
   }
 

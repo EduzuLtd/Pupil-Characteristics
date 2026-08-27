@@ -20,6 +20,15 @@ try {
     $rel = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath.TrimStart('/'))
     if ([string]::IsNullOrEmpty($rel)) { $rel = 'index.html' }
     $path = Join-Path $root $rel
+    $fullRoot = [System.IO.Path]::GetFullPath($root).TrimEnd('\') + '\'
+    $fullPath = [System.IO.Path]::GetFullPath($path)
+    if (-not $fullPath.StartsWith($fullRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+      $ctx.Response.StatusCode = 403
+      $buf = [Text.Encoding]::UTF8.GetBytes("403 Forbidden: $rel")
+      $ctx.Response.OutputStream.Write($buf, 0, $buf.Length)
+      $ctx.Response.OutputStream.Close()
+      continue
+    }
     try {
       if (Test-Path -LiteralPath $path -PathType Leaf) {
         $bytes = [System.IO.File]::ReadAllBytes($path)

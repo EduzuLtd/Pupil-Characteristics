@@ -15,10 +15,10 @@
   };
 
   var METRICS = [
-    { key: 'senEhc', label: 'SEN: EHC plan (%)' },
-    { key: 'senSupport', label: 'SEN: SEN support, no EHC plan (%)' },
-    { key: 'fsmEligible', label: 'FSM eligible (%) — performance-table metric' },
-    { key: 'eal', label: 'First language other than English (%)' }
+    { key: 'senEhc', label: 'SEN EHC %' },
+    { key: 'senSupport', label: 'SEN support %' },
+    { key: 'fsmEligible', label: 'FSM eligible %' },
+    { key: 'eal', label: 'First language not English %' }
   ];
 
   function isSet(v) { return !!v && v !== 'All'; }

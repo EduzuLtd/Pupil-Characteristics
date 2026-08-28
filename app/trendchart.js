@@ -8,9 +8,12 @@
   }
 
   function renderLineChart(hostEl, spec) {
-    var W = spec.width || 640, H = spec.height || 320;
-    var padL = 52, padR = 14, padT = 12, padB = 66;
-    var plotW = W - padL - padR, plotH = H - padT - padB;
+    var W = spec.width || 640;
+    var padL = 52, padR = 14, padT = 12;
+    // Plot area + x-axis label band are fixed; total height grows with the
+    // number of legend rows so the last row always sits inside the viewBox.
+    var plotH = spec.plotH || 242;
+    var plotW = W - padL - padR;
     var n = spec.xLabels.length;
 
     var allY = [];
@@ -25,6 +28,22 @@
 
     function xAt(i) { return padL + (n <= 1 ? plotW / 2 : (i / (n - 1)) * plotW); }
     function yAt(v) { return padT + plotH - ((v - sc.min) / (sc.max - sc.min)) * plotH; }
+
+    // --- Legend layout first: measure each item (swatch + gap + label + gap),
+    // wrap BEFORE drawing when it would overrun the right edge, and count rows so
+    // the SVG height below can grow to contain them.
+    var legend = [];
+    var lx = padL, ly = padT + plotH + 36;
+    var legendRows = 1;
+    spec.series.forEach(function (s) {
+      var itemW = 14 + Math.max(60, String(s.label).length * 6.2) + 14;
+      if (lx + itemW > W - padR) { lx = padL; ly += 16; legendRows += 1; }
+      legend.push('<rect x="' + lx + '" y="' + (ly - 8) + '" width="10" height="10" fill="' + esc(s.color) + '"/>');
+      legend.push('<text x="' + (lx + 14) + '" y="' + ly + '" class="tc-axis">' + esc(s.label) + '</text>');
+      lx += itemW;
+    });
+
+    var H = padT + plotH + 24 + legendRows * 16 + 8;
 
     var out = [];
     out.push('<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(spec.yLabel) + '">');
@@ -64,13 +83,7 @@
       }
     });
 
-    var lx = padL, ly = padT + plotH + 36;
-    spec.series.forEach(function (s) {
-      out.push('<rect x="' + lx + '" y="' + (ly - 8) + '" width="10" height="10" fill="' + esc(s.color) + '"/>');
-      out.push('<text x="' + (lx + 14) + '" y="' + ly + '" class="tc-axis">' + esc(s.label) + '</text>');
-      lx += 14 + Math.max(60, String(s.label).length * 6.2) + 14;
-      if (lx > W - 110) { lx = padL; ly += 16; }
-    });
+    out.push(legend.join(''));
 
     out.push('</svg>');
     hostEl.innerHTML = out.join('');

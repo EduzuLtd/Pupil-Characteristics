@@ -145,8 +145,8 @@
     );
     var prim = pnTrend.rows.filter(function (r) { return r.phase === 'State-funded primary'; })[0];
     var latestPrim = prim.cells[prim.cells.length - 1].n;
-    if (!(latestPrim > 4000000 && latestPrim < 4900000)) {
-      log('SMOKE FAIL: State-funded primary latest count out of band (4.0M-4.9M): ' + latestPrim);
+    if (!(latestPrim > 4300000 && latestPrim < 4700000)) {
+      log('SMOKE FAIL: State-funded primary latest count out of band (4.3M-4.7M): ' + latestPrim);
       return;
     }
     if (prim.indexed[0] !== 100) {

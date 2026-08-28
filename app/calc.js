@@ -186,9 +186,19 @@
 
   function pivotPupilCounts(decodedRows) {
     var map = new Map();
+    var warned = {};
     (decodedRows || []).forEach(function (row) {
       var phase = canonicalPhase(row.filters && row.filters.phase_type_grouping);
-      if (PUPIL_NUMBER_PHASES.indexOf(phase) === -1) { return; }
+      if (PUPIL_NUMBER_PHASES.indexOf(phase) === -1) {
+        // Mirror assembleTable: surface phase labels whose figures are dropped.
+        // 'Total' is excluded on purpose (the query never asks for it), so it is
+        // not a surprise worth warning about.
+        if (phase !== 'Total' && !warned[phase]) {
+          warned[phase] = true;
+          console.warn('pivotPupilCounts: unmapped phase label: ' + phase);
+        }
+        return;
+      }
       var cell = row.values && row.values.total_pupil_count;
       if (!cell) { return; }
       var slot = ensure(map, phase);
@@ -204,6 +214,9 @@
       var cells = periods.map(function (p) {
         var c = byPeriod[p];
         if (c && typeof c.n === 'number' && isFinite(c.n)) { return { n: c.n, raw: c.raw }; }
+        // Cell present but suppressed by the publisher: keep its symbol (c/x/z),
+        // as the Characteristics view does. A genuinely absent cell stays 'n/a'.
+        if (c && c.n === null) { return { n: null, raw: c.raw }; }
         return { n: null, raw: 'n/a' };
       });
       var base = cells[0] && cells[0].n;

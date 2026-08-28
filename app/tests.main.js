@@ -239,6 +239,9 @@ runTests(function () {
   assertEqual('latestPeriods oldest first', lp[0].period, '2021/2022');
   assertEqual('latestPeriods newest last', lp[4].period, '2025/2026');
   assertEqual('latestPeriods default n', C.latestPeriods(tp).length, 5);
+  var lpShort = C.latestPeriods(tp.slice(0, 3), 5);
+  assertEqual('latestPeriods short input', lpShort.length, 3);
+  assert('latestPeriods short input still ascending', lpShort[0].period < lpShort[2].period);
 
   assertEqual('PUPIL_NUMBER_PHASES length', C.PUPIL_NUMBER_PHASES.length, 7);
   assert('PUPIL_NUMBER_PHASES excludes Total', C.PUPIL_NUMBER_PHASES.indexOf('Total') === -1);
@@ -280,6 +283,17 @@ runTests(function () {
   var supTrend = C.assembleTrend(supPivot, ['2021/2022', '2022/2023']);
   var supPrim = supTrend.rows.filter(function (r) { return r.phase === 'State-funded primary'; })[0];
   assertEqual('assembleTrend suppressed base -> indexed[1] null', supPrim.indexed[1], null);
+  assertEqual('assembleTrend suppressed cell keeps publisher symbol', supPrim.cells[0].raw, 'c');
+
+  // Fractional index: 3659508 / 3567378 = 1.02583… -> 102.6 after 1-dp rounding.
+  var fracPivot = new Map();
+  fracPivot.set('State-funded primary', {
+    '2021/2022': { n: 3567378, raw: '3567378' },
+    '2022/2023': { n: 3659508, raw: '3659508' }
+  });
+  var fracTrend = C.assembleTrend(fracPivot, ['2021/2022', '2022/2023']);
+  var fracPrim = fracTrend.rows.filter(function (r) { return r.phase === 'State-funded primary'; })[0];
+  assertEqual('assembleTrend fractional index', fracPrim.indexed[1], 102.6);
 
   var ns = C.niceScale(88, 123);
   assert('niceScale covers min', ns.min <= 88);
@@ -302,8 +316,51 @@ runTests(function () {
     ]
   });
   assert('renderLineChart produced an svg', !!chHost.querySelector('svg'));
-  assert('renderLineChart drew at least one polyline', chHost.querySelectorAll('polyline').length >= 1);
+  // Alpha's 3 finite points -> 1 polyline; Beta's null in the middle splits it
+  // into two single-point runs -> 0 polylines. Exactly 1 in total.
+  assertEqual('renderLineChart drew exactly one polyline', chHost.querySelectorAll('polyline').length, 1);
   assert('renderLineChart legend shows both labels',
     /Alpha/.test(chHost.textContent) && /Beta/.test(chHost.textContent));
   assert('renderLineChart shows x labels', /A/.test(chHost.textContent) && /C/.test(chHost.textContent));
+
+  // Legend geometry regression: the full 7-phase config must not clip. Every
+  // <text> in the SVG (legend rows included) must end within the viewBox width.
+  var legHost = document.createElement('div');
+  document.body.appendChild(legHost);
+  try {
+    CH.renderLineChart(legHost, {
+      xLabels: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5'],
+      yLabel: 'Index (earliest year = 100)',
+      series: C.PUPIL_NUMBER_PHASES.map(function (phase, i) {
+        return {
+          label: phase,
+          color: CH.PALETTE[i % CH.PALETTE.length],
+          points: [0, 1, 2, 3, 4].map(function (x) { return { x: x, y: 100 + x * (i + 1) }; })
+        };
+      })
+    });
+    var legSvg = legHost.querySelector('svg');
+    var vbW = parseFloat(legSvg.getAttribute('viewBox').split(/\s+/)[2]);
+    var vbH = parseFloat(legSvg.getAttribute('viewBox').split(/\s+/)[3]);
+    var legendSet = {};
+    C.PUPIL_NUMBER_PHASES.forEach(function (p) { legendSet[p] = 1; });
+    var texts = legSvg.querySelectorAll('text');
+    var overflow = [];
+    var lowestLegendY = 0;
+    var legendSeen = 0;
+    for (var ti = 0; ti < texts.length; ti++) {
+      if (!legendSet[texts[ti].textContent]) { continue; }
+      legendSeen += 1;
+      var bb = texts[ti].getBBox();
+      if (bb.x + bb.width > vbW + 0.5) {
+        overflow.push(texts[ti].textContent + ' -> ' + (bb.x + bb.width).toFixed(1));
+      }
+      if (bb.y + bb.height > lowestLegendY) { lowestLegendY = bb.y + bb.height; }
+    }
+    assertEqual('7-phase legend: all 7 labels rendered', legendSeen, 7);
+    assertEqual('7-phase legend: every legend label within viewBox width', overflow.join('; '), '');
+    assert('7-phase legend: viewBox height contains the last legend row', vbH >= lowestLegendY);
+  } finally {
+    document.body.removeChild(legHost);
+  }
 });

@@ -12,7 +12,6 @@
     lastTable: null,
     lastTableCaption: '',
     view: 'characteristics',
-    pupilNumbersMeta: null,
     lastTrend: null,
     lastTrendCaption: '',
     seq: 0
@@ -235,6 +234,13 @@
     }).catch(function (e) {
       if (mySeq !== STATE.seq) { return; }
       showBanner('Couldn’t load data from the DfE statistics API — ' + (e && e.message || e) + '. Showing the last result.');
+      // Never leave the transient "Loading…" placeholder on screen: restore the
+      // last good table for this view, or state plainly that nothing loaded.
+      if (STATE.lastTable) {
+        renderTable(STATE.lastTable);
+      } else {
+        el('results').innerHTML = '<p>No data could be loaded.</p>';
+      }
     });
   }
 
@@ -242,7 +248,6 @@
     return Promise.resolve().then(function () {
       return EES.loadMeta(CFG.datasets.pupilNumbers);
     }).then(function (meta) {
-      STATE.pupilNumbersMeta = meta;
       var periods = CALC.latestPeriods(EES.timePeriodOptions(meta), 5);
       return EES.runQuery(CFG.datasets.pupilNumbers, pupilNumbersBody(meta, periods))
         .then(function (resp) { return { meta: meta, periods: periods, resp: resp }; });
@@ -257,6 +262,13 @@
     }).catch(function (e) {
       if (mySeq !== STATE.seq) { return; }
       showBanner('Couldn’t load data from the DfE statistics API — ' + (e && e.message || e) + '. Showing the last result.');
+      // Never leave the transient "Loading…" placeholder on screen.
+      if (STATE.lastTrend) {
+        renderTrend(STATE.lastTrend, STATE.lastTrendCaption);
+      } else {
+        el('results').innerHTML = '<p>No data could be loaded.</p>';
+        el('chart').innerHTML = '';
+      }
     });
   }
 
@@ -323,6 +335,7 @@
     var yl = el('yearLabel'); if (yl) { yl.hidden = pn; }
     el('chart').hidden = !pn;
     el('trendNote').hidden = !pn;
+    var cn = el('charNote'); if (cn) { cn.hidden = pn; }
     var btns = document.querySelectorAll('#viewToggle button');
     for (var i = 0; i < btns.length; i++) {
       var on = btns[i].getAttribute('data-view') === STATE.view;
@@ -334,14 +347,18 @@
   function setView(view) {
     if (view !== 'characteristics' && view !== 'pupilNumbers') { return; }
     if (STATE.view === view) { return; }
+    // Invalidate any in-flight request from the outgoing view so its response
+    // can't render into the incoming view's chrome.
+    ++STATE.seq;
     STATE.view = view;
     applyViewUI();
-    // The incoming view re-renders from its own fetch (debounced ~250 ms); show a
-    // transient placeholder so the other view's table is never left on screen
-    // under the wrong caption.
+    // Show a transient placeholder so the other view's table is never left on
+    // screen under the wrong caption.
     el('results').innerHTML = '<p>Loading…</p>';
     el('chart').innerHTML = '';
-    debouncedRefresh();
+    // A toggle click is user intent, not typeahead — refresh now, don't wait on
+    // the debounce timer. refresh() bumps STATE.seq again; still strictly rising.
+    refresh();
   }
 
   var debounceTimer = null;

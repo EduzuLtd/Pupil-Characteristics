@@ -158,6 +158,22 @@ runTests(function () {
   assertEqual('buildQueryBody pageSize', body.pageSize, 50);
   assertEqual('buildQueryBody indicators', body.indicators.join(','), 'indX');
 
+  var bodyIn = E.buildQueryBody({
+    eqFilterIds: ['fA'],
+    inFilterIdGroups: [['g1', 'g2', 'g3']],
+    location: { level: 'NAT', id: 'natX' },
+    timePeriodsIn: [{ period: '2024/2025', code: 'AY' }, { period: '2025/2026', code: 'AY' }],
+    indicatorIds: ['indX']
+  });
+  assertEqual('buildQueryBody timePeriodsIn clause count', bodyIn.criteria.and.length, 5);
+  assert('buildQueryBody timePeriodsIn uses in',
+    !!bodyIn.criteria.and[4].timePeriods && Array.isArray(bodyIn.criteria.and[4].timePeriods.in));
+  assertEqual('buildQueryBody timePeriodsIn length', bodyIn.criteria.and[4].timePeriods.in.length, 2);
+  assertEqual('buildQueryBody timePeriodsIn first period',
+    bodyIn.criteria.and[4].timePeriods.in[0].period, '2024/2025');
+  assertEqual('buildQueryBody timePeriodsIn first code',
+    bodyIn.criteria.and[4].timePeriods.in[0].code, 'AY');
+
   var decoded = E.decodeRows(M, window.PC_FIXRAW.senQuery);
   assert('decodeRows returns rows', decoded.length >= 2);
   assert('decodeRows has phase label',

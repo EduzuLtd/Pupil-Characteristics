@@ -62,7 +62,13 @@
     (opts.inFilterIdGroups || []).forEach(function (group) { and.push({ filters: { in: group } }); });
     and.push({ geographicLevels: { eq: opts.location.level } });
     and.push({ locations: { eq: { level: opts.location.level, id: opts.location.id } } });
-    and.push({ timePeriods: { eq: { period: opts.timePeriod.period, code: opts.timePeriod.code } } });
+    if (opts.timePeriodsIn && opts.timePeriodsIn.length) {
+      and.push({ timePeriods: { in: opts.timePeriodsIn.map(function (t) {
+        return { period: t.period, code: t.code };
+      }) } });
+    } else {
+      and.push({ timePeriods: { eq: { period: opts.timePeriod.period, code: opts.timePeriod.code } } });
+    }
     return { criteria: { and: and }, indicators: opts.indicatorIds, page: 1, pageSize: opts.pageSize || 100 };
   }
 

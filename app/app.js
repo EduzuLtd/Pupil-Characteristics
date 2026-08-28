@@ -216,6 +216,21 @@
     var legend = host.querySelector('legend');
     host.innerHTML = '';
     if (legend) { host.appendChild(legend); }
+
+    var toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.id = 'phaseAllToggle';
+    toggle.className = 'phase-all';
+    toggle.addEventListener('click', function () {
+      var boxes = host.querySelectorAll('input[type="checkbox"]');
+      var target = !allPhasesChecked();
+      for (var i = 0; i < boxes.length; i++) { boxes[i].checked = target; }
+      readPhaseFilter();
+      syncPhaseAllToggle();
+      if (STATE.lastTrend) { renderTrend(STATE.lastTrend, STATE.lastTrendCaption); }
+    });
+    host.appendChild(toggle);
+
     CALC.PUPIL_NUMBER_PHASES.forEach(function (phase) {
       STATE.selectedPhases[phase] = true;
       var label = document.createElement('label');
@@ -227,6 +242,18 @@
       label.appendChild(document.createTextNode(' ' + phase));
       host.appendChild(label);
     });
+    syncPhaseAllToggle();
+  }
+
+  function allPhasesChecked() {
+    var boxes = el('phaseFilter') ? el('phaseFilter').querySelectorAll('input[type="checkbox"]') : [];
+    for (var i = 0; i < boxes.length; i++) { if (!boxes[i].checked) { return false; } }
+    return boxes.length > 0;
+  }
+
+  function syncPhaseAllToggle() {
+    var t = el('phaseAllToggle');
+    if (t) { t.textContent = allPhasesChecked() ? 'Clear all' : 'Select all'; }
   }
 
   function readPhaseFilter() {
@@ -459,6 +486,7 @@
     if (pf) {
       pf.addEventListener('change', function () {
         readPhaseFilter();
+        syncPhaseAllToggle();
         // Re-render from the data already in hand — no refetch needed.
         if (STATE.lastTrend) { renderTrend(STATE.lastTrend, STATE.lastTrendCaption); }
       });

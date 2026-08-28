@@ -206,13 +206,33 @@
     return (v > 0 ? '+' : '') + v.toFixed(1) + '%';
   }
 
-  // The phase checkbox row: 7 boxes (one per PUPIL_NUMBER_PHASES), all ticked by
-  // default. `STATE.selectedPhases` is a { <phase>: true|false } map; a phase
-  // missing from the map is treated as shown.
+  // The "Show phases" checkbox row. Each view keeps its OWN selection map at
+  // STATE.selectedPhases[view] ({ <phase>: true|false }); a phase missing from
+  // the map defaults to shown. Characteristics uses CANONICAL_PHASES (8, incl.
+  // "Total"); Pupil numbers uses PUPIL_NUMBER_PHASES (7). Rebuilt on init and on
+  // every view switch (from applyViewUI).
+  function phasesForView() {
+    return STATE.view === 'pupilNumbers' ? CALC.PUPIL_NUMBER_PHASES : CALC.CANONICAL_PHASES;
+  }
+
+  function phaseMap() {
+    if (!STATE.selectedPhases) { STATE.selectedPhases = {}; }
+    var v = STATE.view;
+    return STATE.selectedPhases[v] || (STATE.selectedPhases[v] = {});
+  }
+
+  function renderActiveView() {
+    if (STATE.view === 'pupilNumbers') {
+      if (STATE.lastTrend) { renderTrend(STATE.lastTrend, STATE.lastTrendCaption); }
+    } else if (STATE.lastTable) {
+      renderTable(STATE.lastTable);
+    }
+  }
+
   function buildPhaseFilter() {
     var host = el('phaseFilter');
     if (!host) { return; }
-    STATE.selectedPhases = {};
+    var map = phaseMap();
     var legend = host.querySelector('legend');
     host.innerHTML = '';
     if (legend) { host.appendChild(legend); }
@@ -227,17 +247,17 @@
       for (var i = 0; i < boxes.length; i++) { boxes[i].checked = target; }
       readPhaseFilter();
       syncPhaseAllToggle();
-      if (STATE.lastTrend) { renderTrend(STATE.lastTrend, STATE.lastTrendCaption); }
+      renderActiveView();
     });
     host.appendChild(toggle);
 
-    CALC.PUPIL_NUMBER_PHASES.forEach(function (phase) {
-      STATE.selectedPhases[phase] = true;
+    phasesForView().forEach(function (phase) {
+      if (!(phase in map)) { map[phase] = true; }
       var label = document.createElement('label');
       var box = document.createElement('input');
       box.type = 'checkbox';
       box.value = phase;
-      box.checked = true;
+      box.checked = map[phase] !== false;
       label.appendChild(box);
       label.appendChild(document.createTextNode(' ' + phase));
       host.appendChild(label);
@@ -258,15 +278,17 @@
 
   function readPhaseFilter() {
     var host = el('phaseFilter');
-    if (!host || !STATE.selectedPhases) { return; }
+    if (!host) { return; }
+    var map = phaseMap();
     var boxes = host.querySelectorAll('input[type="checkbox"]');
     for (var i = 0; i < boxes.length; i++) {
-      STATE.selectedPhases[boxes[i].value] = boxes[i].checked;
+      map[boxes[i].value] = boxes[i].checked;
     }
   }
 
   function phaseSelected(phase) {
-    return !STATE.selectedPhases || STATE.selectedPhases[phase] !== false;
+    var m = STATE.selectedPhases && STATE.selectedPhases[STATE.view];
+    return !m || m[phase] !== false;
   }
 
   function refresh() {
@@ -352,12 +374,17 @@
       host.innerHTML = '<p>No data reported for this selection.</p>';
       return;
     }
+    var shown = rows.filter(function (r) { return phaseSelected(r.phase); });
+    if (!shown.length) {
+      host.innerHTML = '<p>Select at least one phase to show.</p>';
+      return;
+    }
     var caption = STATE.lastTableCaption
       ? '<caption>' + esc(STATE.lastTableCaption) + '</caption>' : '';
     var head = '<thead><tr><th>Phase type</th>' +
       CALC.METRICS.map(function (mm) { return '<th>' + esc(mm.label) + '</th>'; }).join('') +
       '</tr></thead>';
-    var body = '<tbody>' + rows.map(function (r) {
+    var body = '<tbody>' + shown.map(function (r) {
       return '<tr><th scope="row">' + esc(r.phase) + '</th>' +
         r.cells.map(function (c) {
           var full = (typeof c.n === 'number') ? ' title="' + esc(c.raw) + '"' : '';
@@ -421,14 +448,18 @@
     var yl = el('yearLabel'); if (yl) { yl.hidden = pn; }
     el('chart').hidden = !pn;
     el('trendNote').hidden = !pn;
-    var pf = el('phaseFilter'); if (pf) { pf.hidden = !pn; }
+    var pf = el('phaseFilter'); if (pf) { pf.hidden = false; }
     var cn = el('charNote'); if (cn) { cn.hidden = pn; }
+    var h1 = el('pageTitle');
+    if (h1) { h1.textContent = pn ? 'Pupil Numbers by Region' : 'Pupil Characteristics by Region'; }
     var btns = document.querySelectorAll('#viewToggle button');
     for (var i = 0; i < btns.length; i++) {
       var on = btns[i].getAttribute('data-view') === STATE.view;
       btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
       btns[i].classList.toggle('active', on);
     }
+    // Rebuild the checkbox row for the active view (its own phase list + map).
+    buildPhaseFilter();
   }
 
   function setView(view) {
@@ -487,8 +518,8 @@
       pf.addEventListener('change', function () {
         readPhaseFilter();
         syncPhaseAllToggle();
-        // Re-render from the data already in hand — no refetch needed.
-        if (STATE.lastTrend) { renderTrend(STATE.lastTrend, STATE.lastTrendCaption); }
+        // Re-render the active view from the data already in hand — no refetch.
+        renderActiveView();
       });
     }
   }
@@ -498,7 +529,6 @@
     EES.loadAllMeta().then(function (metas) {
       STATE.metas = metas;
       populateSelectors();
-      buildPhaseFilter();
       wire();
       applyViewUI();
       if (boot) { boot.hidden = true; }

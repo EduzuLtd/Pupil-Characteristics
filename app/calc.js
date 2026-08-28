@@ -220,12 +220,18 @@
         return { n: null, raw: 'n/a' };
       });
       var base = cells[0] && cells[0].n;
+      var last = cells.length ? cells[cells.length - 1].n : null;
       var indexed = cells.map(function (c) {
         if (typeof base !== 'number' || !isFinite(base) || base === 0 ||
             typeof c.n !== 'number' || !isFinite(c.n)) { return null; }
         return Math.round((c.n / base) * 1000) / 10;
       });
-      return { phase: phase, cells: cells, indexed: indexed };
+      // % change from the first shown year to the last; null if either endpoint is missing/zero.
+      var changePct = (typeof base === 'number' && isFinite(base) && base !== 0 &&
+        typeof last === 'number' && isFinite(last))
+        ? Math.round(((last - base) / base) * 1000) / 10
+        : null;
+      return { phase: phase, cells: cells, indexed: indexed, changePct: changePct };
     });
     return { periods: periods.slice(), rows: rows };
   }

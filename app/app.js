@@ -14,6 +14,7 @@
     view: 'characteristics',
     lastTrend: null,
     lastTrendCaption: '',
+    selectedPhases: null,
     seq: 0
   };
 
@@ -200,6 +201,47 @@
     return esc(cell.raw || 'n/a');
   }
 
+  function fmtChange(v) {
+    if (typeof v !== 'number' || !isFinite(v)) { return 'n/a'; }
+    return (v > 0 ? '+' : '') + v.toFixed(1) + '%';
+  }
+
+  // The phase checkbox row: 7 boxes (one per PUPIL_NUMBER_PHASES), all ticked by
+  // default. `STATE.selectedPhases` is a { <phase>: true|false } map; a phase
+  // missing from the map is treated as shown.
+  function buildPhaseFilter() {
+    var host = el('phaseFilter');
+    if (!host) { return; }
+    STATE.selectedPhases = {};
+    var legend = host.querySelector('legend');
+    host.innerHTML = '';
+    if (legend) { host.appendChild(legend); }
+    CALC.PUPIL_NUMBER_PHASES.forEach(function (phase) {
+      STATE.selectedPhases[phase] = true;
+      var label = document.createElement('label');
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = phase;
+      box.checked = true;
+      label.appendChild(box);
+      label.appendChild(document.createTextNode(' ' + phase));
+      host.appendChild(label);
+    });
+  }
+
+  function readPhaseFilter() {
+    var host = el('phaseFilter');
+    if (!host || !STATE.selectedPhases) { return; }
+    var boxes = host.querySelectorAll('input[type="checkbox"]');
+    for (var i = 0; i < boxes.length; i++) {
+      STATE.selectedPhases[boxes[i].value] = boxes[i].checked;
+    }
+  }
+
+  function phaseSelected(phase) {
+    return !STATE.selectedPhases || STATE.selectedPhases[phase] !== false;
+  }
+
   function refresh() {
     var mySeq = ++STATE.seq;
     return STATE.view === 'pupilNumbers'
@@ -306,20 +348,37 @@
       chartHost.innerHTML = '';
       return;
     }
+    var shown = trend.rows.filter(function (r) { return phaseSelected(r.phase); });
+    if (!shown.length) {
+      host.innerHTML = '<p>Select at least one phase to show.</p>';
+      chartHost.innerHTML = '';
+      return;
+    }
+    var lo = shortYear(trend.periods[0]);
+    var hi = shortYear(trend.periods[trend.periods.length - 1]);
     var cap = caption ? '<caption>' + esc(caption) + '</caption>' : '';
     var head = '<thead><tr><th>Phase type</th>' +
       trend.periods.map(function (p) { return '<th>' + esc(shortYear(p)) + '</th>'; }).join('') +
+      '<th>Change, ' + esc(lo + '–' + hi) + '</th>' +
       '</tr></thead>';
-    var body = '<tbody>' + trend.rows.map(function (r) {
+    var body = '<tbody>' + shown.map(function (r) {
+      var chgClass = (typeof r.changePct === 'number' && isFinite(r.changePct))
+        ? (r.changePct > 0 ? ' class="chg-pos"' : r.changePct < 0 ? ' class="chg-neg"' : '')
+        : '';
       return '<tr><th scope="row">' + esc(r.phase) + '</th>' +
-        r.cells.map(function (c) { return '<td>' + fmtCount(c) + '</td>'; }).join('') + '</tr>';
+        r.cells.map(function (c) { return '<td>' + fmtCount(c) + '</td>'; }).join('') +
+        '<td' + chgClass + '>' + esc(fmtChange(r.changePct)) + '</td>' +
+        '</tr>';
     }).join('') + '</tbody>';
     host.innerHTML = '<table>' + cap + head + body + '</table>';
 
-    var series = trend.rows.map(function (r, i) {
+    // Colour each line by the phase's fixed position in PUPIL_NUMBER_PHASES, so a
+    // phase keeps its colour regardless of which others are currently shown.
+    var series = shown.map(function (r) {
+      var ci = CALC.PUPIL_NUMBER_PHASES.indexOf(r.phase);
       return {
         label: r.phase,
-        color: window.PC_CHART.PALETTE[i % window.PC_CHART.PALETTE.length],
+        color: window.PC_CHART.PALETTE[(ci < 0 ? 0 : ci) % window.PC_CHART.PALETTE.length],
         points: r.indexed.map(function (v, x) { return { x: x, y: (typeof v === 'number' ? v : null) }; })
       };
     });
@@ -335,6 +394,7 @@
     var yl = el('yearLabel'); if (yl) { yl.hidden = pn; }
     el('chart').hidden = !pn;
     el('trendNote').hidden = !pn;
+    var pf = el('phaseFilter'); if (pf) { pf.hidden = !pn; }
     var cn = el('charNote'); if (cn) { cn.hidden = pn; }
     var btns = document.querySelectorAll('#viewToggle button');
     for (var i = 0; i < btns.length; i++) {
@@ -395,6 +455,14 @@
         if (b) { setView(b.getAttribute('data-view')); }
       });
     }
+    var pf = el('phaseFilter');
+    if (pf) {
+      pf.addEventListener('change', function () {
+        readPhaseFilter();
+        // Re-render from the data already in hand — no refetch needed.
+        if (STATE.lastTrend) { renderTrend(STATE.lastTrend, STATE.lastTrendCaption); }
+      });
+    }
   }
 
   function init() {
@@ -402,6 +470,7 @@
     EES.loadAllMeta().then(function (metas) {
       STATE.metas = metas;
       populateSelectors();
+      buildPhaseFilter();
       wire();
       applyViewUI();
       if (boot) { boot.hidden = true; }

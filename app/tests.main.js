@@ -295,6 +295,20 @@ runTests(function () {
   var fracPrim = fracTrend.rows.filter(function (r) { return r.phase === 'State-funded primary'; })[0];
   assertEqual('assembleTrend fractional index', fracPrim.indexed[1], 102.6);
 
+  // changePct: (last - first) / first * 100, 1 dp; null when either endpoint is missing/zero.
+  assertEqual('assembleTrend changePct 100->110', primRow.changePct, 10);
+  var chgPivot = new Map();
+  chgPivot.set('State-funded primary', {
+    '2021/2022': { n: 4655513, raw: '4655513' },
+    '2025/2026': { n: 4470363, raw: '4470363' }
+  });
+  var chgTrend = C.assembleTrend(chgPivot, ['2021/2022', '2025/2026']);
+  var chgPrim = chgTrend.rows.filter(function (r) { return r.phase === 'State-funded primary'; })[0];
+  assertEqual('assembleTrend changePct primary 5yr', chgPrim.changePct, -4);
+  var chgSec = chgTrend.rows.filter(function (r) { return r.phase === 'State-funded secondary'; })[0];
+  assertEqual('assembleTrend changePct missing endpoints is null', chgSec.changePct, null);
+  assertEqual('assembleTrend changePct null when base suppressed', supPrim.changePct, null);
+
   var ns = C.niceScale(88, 123);
   assert('niceScale covers min', ns.min <= 88);
   assert('niceScale covers max', ns.max >= 123);

@@ -29,16 +29,22 @@ line reads `… 0 failed`. `smoke.html` runs one live query end-to-end.
 
 ## How it works
 
+The app has two views, chosen by a toggle:
+
+- **Characteristics** — the phase × pupil-characteristics table (SEN EHC %, SEN
+  support %, FSM eligible %, first-language-not-English %) for one academic year.
+- **Pupil numbers** — total pupil headcount by school phase over the five most
+  recent academic years (derived from live metadata, so it auto-advances), with a
+  line chart of each phase indexed to 100 at the earliest year.
+
 | File | Role |
 |---|---|
-| `app/config.js` | API base URL + the three EES dataset IDs |
+| `app/config.js` | API base URL + the four EES dataset IDs |
 | `app/ees.js` | the only file that calls the API: meta load + cache, query, decode |
-| `app/calc.js` | pure logic: geo-level derivation, phase-label mapping, pivot, table assembly |
+| `app/calc.js` | pure logic: geo-level derivation, phase-label mapping, pivots, table + trend assembly |
+| `app/trendchart.js` | hand-built static SVG line chart for the Pupil numbers view |
 | `app/regions.js` | static region → local-authority lookup |
-| `app/app.js` | selectors → queries → table render |
-
-Three `POST /data-sets/{id}/query` calls populate one table render (SEN, FSM,
-first language). Meta responses are cached in `sessionStorage`.
+| `app/app.js` | selectors + view toggle → queries → table / chart render |
 
 ### The four metrics
 
@@ -58,6 +64,8 @@ DfE occasionally republishes datasets under new IDs. To update:
    (Schools, pupils and their characteristics).
 2. Find the datasets titled like *"Pupils in all schools, by type of SEN provision"*,
    *"…number of pupils by fsm eligibility"*, and *"School characteristics by first language"*.
+   Also find *"School characteristics by year, sex and attendance pattern"* for
+   the Pupil numbers view; its `id` goes in `app/config.js` as `datasets.pupilNumbers`.
 3. Put their `id` values into `app/config.js`.
 4. Reload `tests.html` and `smoke.html` to confirm.
 

@@ -113,6 +113,49 @@
     log('MULTIPHASE OK: ' + mpRows.length + ' LA row(s); secondary EHC % = ' +
         secEhc.values.pupil_percent.n);
 
+    // --- Pupil-numbers trend view: one query, 7 phases x latest 5 years ---
+    var pnMeta = await E.loadMeta(C.datasets.pupilNumbers);
+    var pnPeriods = window.PC_CALC.latestPeriods(E.timePeriodOptions(pnMeta), 5);
+    if (pnPeriods.length !== 5) {
+      log('SMOKE FAIL: expected 5 recent periods for pupilNumbers, got ' + pnPeriods.length);
+      return;
+    }
+    var pnTotalId = E.resolveFilterOptionId(pnMeta, 'phase_type_grouping', 'Total');
+    var pnPhaseIds = E.allFilterOptionIds(pnMeta, 'phase_type_grouping')
+      .filter(function (id) { return id !== pnTotalId; });
+    var pnPins = (pnMeta.filters || [])
+      .filter(function (f) { return f.column !== 'phase_type_grouping'; })
+      .map(function (f) { return E.resolveFilterOptionId(pnMeta, f.column, 'Total'); });
+    var pnBody = E.buildQueryBody({
+      eqFilterIds: pnPins,
+      inFilterIdGroups: [pnPhaseIds],
+      location: { level: 'NAT', id: E.locationOptions(pnMeta, 'NAT')[0].id },
+      timePeriodsIn: pnPeriods,
+      indicatorIds: [E.resolveIndicatorId(pnMeta, 'total_pupil_count')]
+    });
+    var pnJson = await E.runQuery(C.datasets.pupilNumbers, pnBody);
+    var pnRows = E.decodeRows(pnMeta, pnJson);
+    if (pnRows.length !== pnPhaseIds.length * 5) {
+      log('SMOKE FAIL: pupilNumbers expected ' + (pnPhaseIds.length * 5) + ' rows, got ' + pnRows.length);
+      return;
+    }
+    var pnTrend = window.PC_CALC.assembleTrend(
+      window.PC_CALC.pivotPupilCounts(pnRows),
+      pnPeriods.map(function (p) { return p.period; })
+    );
+    var prim = pnTrend.rows.filter(function (r) { return r.phase === 'State-funded primary'; })[0];
+    var latestPrim = prim.cells[prim.cells.length - 1].n;
+    if (!(latestPrim > 4000000 && latestPrim < 4900000)) {
+      log('SMOKE FAIL: State-funded primary latest count out of band (4.0M-4.9M): ' + latestPrim);
+      return;
+    }
+    if (prim.indexed[0] !== 100) {
+      log('SMOKE FAIL: trend indexed base is not 100: ' + prim.indexed[0]);
+      return;
+    }
+    log('PUPIL NUMBERS OK: ' + pnRows.length + ' rows; primary latest = ' +
+        latestPrim.toLocaleString('en-GB') + '; indexed[0] = 100');
+
     log('SMOKE PASS');
   } catch (e) {
     log('SMOKE FAIL: ' + (e && e.stack || e));

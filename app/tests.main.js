@@ -287,4 +287,23 @@ runTests(function () {
   assert('niceScale ticks ascending', ns.ticks.length >= 2 && ns.ticks[0] < ns.ticks[ns.ticks.length - 1]);
   var nsFlat = C.niceScale(100, 100);
   assert('niceScale handles flat input', nsFlat.max > nsFlat.min && nsFlat.ticks.length >= 2);
+
+  // === trendchart.js ===
+  var CH = window.PC_CHART;
+  assert('PC_CHART exists', !!CH && typeof CH.renderLineChart === 'function');
+  assertEqual('PC_CHART.PALETTE length', CH.PALETTE.length, 7);
+  var chHost = document.createElement('div');
+  CH.renderLineChart(chHost, {
+    xLabels: ['A', 'B', 'C'],
+    yLabel: 'Index',
+    series: [
+      { label: 'Alpha', color: '#111111', points: [{ x: 0, y: 100 }, { x: 1, y: 110 }, { x: 2, y: 92 }] },
+      { label: 'Beta', color: '#222222', points: [{ x: 0, y: 100 }, { x: 1, y: null }, { x: 2, y: 105 }] }
+    ]
+  });
+  assert('renderLineChart produced an svg', !!chHost.querySelector('svg'));
+  assert('renderLineChart drew at least one polyline', chHost.querySelectorAll('polyline').length >= 1);
+  assert('renderLineChart legend shows both labels',
+    /Alpha/.test(chHost.textContent) && /Beta/.test(chHost.textContent));
+  assert('renderLineChart shows x labels', /A/.test(chHost.textContent) && /C/.test(chHost.textContent));
 });

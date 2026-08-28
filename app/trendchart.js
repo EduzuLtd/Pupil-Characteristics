@@ -55,7 +55,10 @@
     });
 
     spec.xLabels.forEach(function (lab, i) {
-      out.push('<text x="' + xAt(i).toFixed(1) + '" y="' + (padT + plotH + 16) + '" text-anchor="middle" class="tc-axis">' + esc(lab) + '</text>');
+      // First/last labels sit on the plot edges — anchor them inward so a wide
+      // label (e.g. "2025/26") does not overrun the viewBox.
+      var anchor = i === 0 ? 'start' : (i === n - 1 ? 'end' : 'middle');
+      out.push('<text x="' + xAt(i).toFixed(1) + '" y="' + (padT + plotH + 16) + '" text-anchor="' + anchor + '" class="tc-axis">' + esc(lab) + '</text>');
     });
 
     var midY = padT + plotH / 2;

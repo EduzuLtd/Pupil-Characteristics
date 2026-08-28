@@ -342,8 +342,9 @@ runTests(function () {
   var legHost = document.createElement('div');
   document.body.appendChild(legHost);
   try {
+    var realYears = ['2021/22', '2022/23', '2023/24', '2024/25', '2025/26'];
     CH.renderLineChart(legHost, {
-      xLabels: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5'],
+      xLabels: realYears,
       yLabel: 'Index (earliest year = 100)',
       series: C.PUPIL_NUMBER_PHASES.map(function (phase, i) {
         return {
@@ -374,6 +375,20 @@ runTests(function () {
     assertEqual('7-phase legend: all 7 labels rendered', legendSeen, 7);
     assertEqual('7-phase legend: every legend label within viewBox width', overflow.join('; '), '');
     assert('7-phase legend: viewBox height contains the last legend row', vbH >= lowestLegendY);
+
+    // x-axis year labels must also stay inside the viewBox (the last one,
+    // "2025/26", is anchored at the right edge and used to overrun it).
+    var yearSet = {};
+    realYears.forEach(function (y) { yearSet[y] = 1; });
+    var xOverflow = [];
+    for (var xi = 0; xi < texts.length; xi++) {
+      if (!yearSet[texts[xi].textContent]) { continue; }
+      var xb = texts[xi].getBBox();
+      if (xb.x < -0.5 || xb.x + xb.width > vbW + 0.5) {
+        xOverflow.push(texts[xi].textContent + ' -> [' + xb.x.toFixed(1) + ', ' + (xb.x + xb.width).toFixed(1) + ']');
+      }
+    }
+    assertEqual('x-axis year labels within viewBox width', xOverflow.join('; '), '');
   } finally {
     document.body.removeChild(legHost);
   }

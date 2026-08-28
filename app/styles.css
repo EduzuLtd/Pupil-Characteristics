@@ -14,6 +14,14 @@ thead th:first-child, tbody th[scope="row"] { white-space: nowrap; }
 tbody th[scope="row"] { font-weight: 600; }
 .note { color: #555; font-size: 0.85rem; margin-top: 1rem; }
 code { background: #eee; padding: 0 0.2rem; }
+.toggle { display: inline-flex; margin: 0.75rem 0 0.25rem; border: 1px solid #ccc; border-radius: 4px; overflow: hidden; }
+.toggle button { font: inherit; padding: 0.35rem 0.9rem; border: 0; background: #f4f4f4; color: inherit; cursor: pointer; }
+.toggle button + button { border-left: 1px solid #ccc; }
+.toggle button.active { background: #1f77b4; color: #fff; }
+#chart { margin-top: 1rem; }
+#chart svg { max-width: 100%; height: auto; display: block; }
+.tc-grid { stroke: #ddd; stroke-width: 1; }
+.tc-axis { fill: #555; font-size: 11px; font-family: inherit; }
 @media (prefers-color-scheme: dark) {
   body { color: #eee; }
   .src, .note { color: #aaa; }
@@ -21,4 +29,9 @@ code { background: #eee; padding: 0 0.2rem; }
   th, td { border-color: #555; }
   .banner { background: #4a3f1e; border-color: #6b5a26; }
   code { background: #333; }
+  .toggle, .toggle button + button { border-color: #555; }
+  .toggle button { background: #333; }
+  .toggle button.active { background: #4a9fd8; color: #111; }
+  .tc-grid { stroke: #444; }
+  .tc-axis { fill: #aaa; }
 }

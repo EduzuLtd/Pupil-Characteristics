@@ -11,6 +11,10 @@
     la: 'All',
     lastTable: null,
     lastTableCaption: '',
+    view: 'characteristics',
+    pupilNumbersMeta: null,
+    lastTrend: null,
+    lastTrendCaption: '',
     seq: 0
   };
 
@@ -164,8 +168,47 @@
     return yearLabel + ' · ' + regionLabel + ' · ' + laLabel;
   }
 
+  function shortYear(period) {
+    var m = /^(\d{4})\/\d{2}(\d{2})$/.exec(period || '');
+    return m ? (m[1] + '/' + m[2]) : (period || '');
+  }
+
+  function phaseIdsExceptTotal(meta) {
+    var totalId = EES.resolveFilterOptionId(meta, 'phase_type_grouping', 'Total');
+    return EES.allFilterOptionIds(meta, 'phase_type_grouping').filter(function (id) { return id !== totalId; });
+  }
+
+  function pupilNumbersBody(meta, periods) {
+    return EES.buildQueryBody({
+      eqFilterIds: totalPins(meta, ['phase_type_grouping']),
+      inFilterIdGroups: [phaseIdsExceptTotal(meta)],
+      location: currentLocation(meta),
+      timePeriodsIn: periods,
+      indicatorIds: [EES.resolveIndicatorId(meta, 'total_pupil_count')]
+    });
+  }
+
+  function trendCaption(periods) {
+    var lo = shortYear(periods[0].period);
+    var hi = shortYear(periods[periods.length - 1].period);
+    var regionLabel = STATE.region === 'All' ? 'All (England)' : STATE.region;
+    var laLabel = STATE.la === 'All' ? 'All' : STATE.la;
+    return lo + '–' + hi + ' · ' + regionLabel + ' · ' + laLabel;
+  }
+
+  function fmtCount(cell) {
+    if (typeof cell.n === 'number') { return cell.n.toLocaleString('en-GB'); }
+    return esc(cell.raw || 'n/a');
+  }
+
   function refresh() {
     var mySeq = ++STATE.seq;
+    return STATE.view === 'pupilNumbers'
+      ? refreshPupilNumbers(mySeq)
+      : refreshCharacteristics(mySeq);
+  }
+
+  function refreshCharacteristics(mySeq) {
     var m = STATE.metas;
     // Build the query bodies INSIDE the promise chain: the *Body() builders call
     // resolveFilterOptionId / resolveLocationId which throw synchronously on a
@@ -189,6 +232,28 @@
       STATE.lastTableCaption = tableCaption();
       clearBanner();
       renderTable(STATE.lastTable);
+    }).catch(function (e) {
+      if (mySeq !== STATE.seq) { return; }
+      showBanner('Couldn’t load data from the DfE statistics API — ' + (e && e.message || e) + '. Showing the last result.');
+    });
+  }
+
+  function refreshPupilNumbers(mySeq) {
+    return Promise.resolve().then(function () {
+      return EES.loadMeta(CFG.datasets.pupilNumbers);
+    }).then(function (meta) {
+      STATE.pupilNumbersMeta = meta;
+      var periods = CALC.latestPeriods(EES.timePeriodOptions(meta), 5);
+      return EES.runQuery(CFG.datasets.pupilNumbers, pupilNumbersBody(meta, periods))
+        .then(function (resp) { return { meta: meta, periods: periods, resp: resp }; });
+    }).then(function (ctx) {
+      if (mySeq !== STATE.seq) { return; }
+      var rows = EES.decodeRows(ctx.meta, ctx.resp);
+      var pivot = CALC.pivotPupilCounts(rows);
+      STATE.lastTrend = CALC.assembleTrend(pivot, ctx.periods.map(function (p) { return p.period; }));
+      STATE.lastTrendCaption = trendCaption(ctx.periods);
+      clearBanner();
+      renderTrend(STATE.lastTrend, STATE.lastTrendCaption);
     }).catch(function (e) {
       if (mySeq !== STATE.seq) { return; }
       showBanner('Couldn’t load data from the DfE statistics API — ' + (e && e.message || e) + '. Showing the last result.');
@@ -221,6 +286,64 @@
     host.innerHTML = '<table>' + caption + head + body + '</table>';
   }
 
+  function renderTrend(trend, caption) {
+    var host = el('results');
+    var chartHost = el('chart');
+    if (!trend || !trend.rows.length) {
+      host.innerHTML = '<p>No data reported for this selection.</p>';
+      chartHost.innerHTML = '';
+      return;
+    }
+    var cap = caption ? '<caption>' + esc(caption) + '</caption>' : '';
+    var head = '<thead><tr><th>Phase type</th>' +
+      trend.periods.map(function (p) { return '<th>' + esc(shortYear(p)) + '</th>'; }).join('') +
+      '</tr></thead>';
+    var body = '<tbody>' + trend.rows.map(function (r) {
+      return '<tr><th scope="row">' + esc(r.phase) + '</th>' +
+        r.cells.map(function (c) { return '<td>' + fmtCount(c) + '</td>'; }).join('') + '</tr>';
+    }).join('') + '</tbody>';
+    host.innerHTML = '<table>' + cap + head + body + '</table>';
+
+    var series = trend.rows.map(function (r, i) {
+      return {
+        label: r.phase,
+        color: window.PC_CHART.PALETTE[i % window.PC_CHART.PALETTE.length],
+        points: r.indexed.map(function (v, x) { return { x: x, y: (typeof v === 'number' ? v : null) }; })
+      };
+    });
+    window.PC_CHART.renderLineChart(chartHost, {
+      xLabels: trend.periods.map(shortYear),
+      yLabel: 'Index (earliest year = 100)',
+      series: series
+    });
+  }
+
+  function applyViewUI() {
+    var pn = STATE.view === 'pupilNumbers';
+    var yl = el('yearLabel'); if (yl) { yl.hidden = pn; }
+    el('chart').hidden = !pn;
+    el('trendNote').hidden = !pn;
+    var btns = document.querySelectorAll('#viewToggle button');
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute('data-view') === STATE.view;
+      btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      btns[i].classList.toggle('active', on);
+    }
+  }
+
+  function setView(view) {
+    if (view !== 'characteristics' && view !== 'pupilNumbers') { return; }
+    if (STATE.view === view) { return; }
+    STATE.view = view;
+    applyViewUI();
+    // The incoming view re-renders from its own fetch (debounced ~250 ms); show a
+    // transient placeholder so the other view's table is never left on screen
+    // under the wrong caption.
+    el('results').innerHTML = '<p>Loading…</p>';
+    el('chart').innerHTML = '';
+    debouncedRefresh();
+  }
+
   var debounceTimer = null;
   function debouncedRefresh() {
     if (debounceTimer) { clearTimeout(debounceTimer); }
@@ -248,6 +371,13 @@
       STATE.la = e.target.value;
       debouncedRefresh();
     });
+    var vt = el('viewToggle');
+    if (vt) {
+      vt.addEventListener('click', function (e) {
+        var b = (e.target && e.target.closest) ? e.target.closest('button[data-view]') : null;
+        if (b) { setView(b.getAttribute('data-view')); }
+      });
+    }
   }
 
   function init() {
@@ -256,6 +386,7 @@
       STATE.metas = metas;
       populateSelectors();
       wire();
+      applyViewUI();
       if (boot) { boot.hidden = true; }
       return refresh();
     }).catch(function (e) {
@@ -272,6 +403,8 @@
     currentLocation: currentLocation,
     refresh: refresh,
     renderTable: renderTable,
+    setView: setView,
+    renderTrend: renderTrend,
     showBanner: showBanner,
     clearBanner: clearBanner
   };

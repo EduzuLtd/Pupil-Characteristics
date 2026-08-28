@@ -10,16 +10,26 @@
   <h1>Pupil Characteristics by Region</h1>
   <p class="src">Live data from the DfE <a href="https://explore-education-statistics.service.gov.uk/" rel="noopener">Explore Education Statistics</a> API.</p>
 
+  <div id="viewToggle" class="toggle" role="group" aria-label="View">
+    <button type="button" data-view="characteristics" aria-pressed="true" class="active">Characteristics</button>
+    <button type="button" data-view="pupilNumbers" aria-pressed="false">Pupil numbers</button>
+  </div>
+
   <div id="banner" class="banner" role="status" hidden></div>
 
   <form id="filters" class="filters" autocomplete="off">
-    <label>Academic year <select id="year"></select></label>
+    <label id="yearLabel">Academic year <select id="year"></select></label>
     <label>Region <select id="region"></select></label>
     <label>Local authority <select id="la"></select></label>
   </form>
 
   <p id="boot">Loading…</p>
   <div id="results"></div>
+  <div id="chart" hidden></div>
+  <p class="note" id="trendNote" hidden>
+    Chart lines are indexed to 100 at the earliest year shown — they compare proportional
+    change between phases, not headcount. The table above has the actual pupil numbers.
+  </p>
 
   <p class="note">
     Percentages are the published values, except “first language other than English”,
@@ -33,6 +43,7 @@
 
   <script src="config.js"></script>
   <script src="calc.js"></script>
+  <script src="trendchart.js"></script>
   <script src="regions.js"></script>
   <script src="ees.js"></script>
   <script src="app.js"></script>

@@ -207,4 +207,68 @@ runTests(function () {
   var flat = [];
   R.REGIONS.forEach(function (r) { flat = flat.concat(R.REGION_TO_LAS[r]); });
   assertEqual('no duplicate LA names', flat.length, new Set(flat).size);
+
+  // === trend view: latestPeriods / PUPIL_NUMBER_PHASES / pivotPupilCounts / assembleTrend / niceScale ===
+  var tp = [
+    { period: '2019/2020', code: 'AY', label: '2019/20' },
+    { period: '2023/2024', code: 'AY', label: '2023/24' },
+    { period: '2021/2022', code: 'AY', label: '2021/22' },
+    { period: '2025/2026', code: 'AY', label: '2025/26' },
+    { period: '2020/2021', code: 'AY', label: '2020/21' },
+    { period: '2022/2023', code: 'AY', label: '2022/23' },
+    { period: '2024/2025', code: 'AY', label: '2024/25' }
+  ];
+  var lp = C.latestPeriods(tp, 5);
+  assertEqual('latestPeriods count', lp.length, 5);
+  assertEqual('latestPeriods oldest first', lp[0].period, '2021/2022');
+  assertEqual('latestPeriods newest last', lp[4].period, '2025/2026');
+  assertEqual('latestPeriods default n', C.latestPeriods(tp).length, 5);
+
+  assertEqual('PUPIL_NUMBER_PHASES length', C.PUPIL_NUMBER_PHASES.length, 7);
+  assert('PUPIL_NUMBER_PHASES excludes Total', C.PUPIL_NUMBER_PHASES.indexOf('Total') === -1);
+  assertEqual('PUPIL_NUMBER_PHASES first', C.PUPIL_NUMBER_PHASES[0], 'Independent school');
+
+  var pnRows = [
+    { period: '2021/2022', filters: { phase_type_grouping: 'State-funded primary' }, values: { total_pupil_count: { n: 100, raw: '100' } } },
+    { period: '2022/2023', filters: { phase_type_grouping: 'State-funded primary' }, values: { total_pupil_count: { n: 110, raw: '110' } } },
+    { period: '2021/2022', filters: { phase_type_grouping: 'State-funded AP school' }, values: { total_pupil_count: { n: 50, raw: '50' } } },
+    { period: '2021/2022', filters: { phase_type_grouping: 'Total' }, values: { total_pupil_count: { n: 999, raw: '999' } } }
+  ];
+  var pnPivot = C.pivotPupilCounts(pnRows);
+  assertEqual('pivotPupilCounts primary 21/22', pnPivot.get('State-funded primary')['2021/2022'].n, 100);
+  assert('pivotPupilCounts aliases AP', pnPivot.has('State-funded alternative provision'));
+  assert('pivotPupilCounts drops Total', !pnPivot.has('Total'));
+
+  var pnDupThrew = false;
+  try {
+    C.pivotPupilCounts([
+      { period: '2021/2022', filters: { phase_type_grouping: 'State-funded primary' }, values: { total_pupil_count: { n: 1, raw: '1' } } },
+      { period: '2021/2022', filters: { phase_type_grouping: 'State-funded primary' }, values: { total_pupil_count: { n: 2, raw: '2' } } }
+    ]);
+  } catch (e) { pnDupThrew = /duplicate pupilNumbers row/.test(e.message); }
+  assert('pivotPupilCounts throws on conflicting duplicate', pnDupThrew);
+
+  var trend = C.assembleTrend(pnPivot, ['2021/2022', '2022/2023']);
+  assertEqual('assembleTrend periods', trend.periods.join(','), '2021/2022,2022/2023');
+  assertEqual('assembleTrend row count', trend.rows.length, 7);
+  var primRow = trend.rows.filter(function (r) { return r.phase === 'State-funded primary'; })[0];
+  assertEqual('assembleTrend primary cell 0', primRow.cells[0].n, 100);
+  assertEqual('assembleTrend primary indexed base = 100', primRow.indexed[0], 100);
+  assertEqual('assembleTrend primary indexed grew to 110', primRow.indexed[1], 110);
+  var secRow = trend.rows.filter(function (r) { return r.phase === 'State-funded secondary'; })[0];
+  assertEqual('assembleTrend missing phase cell is n/a', secRow.cells[0].raw, 'n/a');
+  assertEqual('assembleTrend missing phase indexed is null', secRow.indexed[0], null);
+
+  var supPivot = new Map();
+  supPivot.set('State-funded primary', { '2021/2022': { n: null, raw: 'c' }, '2022/2023': { n: 120, raw: '120' } });
+  var supTrend = C.assembleTrend(supPivot, ['2021/2022', '2022/2023']);
+  var supPrim = supTrend.rows.filter(function (r) { return r.phase === 'State-funded primary'; })[0];
+  assertEqual('assembleTrend suppressed base -> indexed[1] null', supPrim.indexed[1], null);
+
+  var ns = C.niceScale(88, 123);
+  assert('niceScale covers min', ns.min <= 88);
+  assert('niceScale covers max', ns.max >= 123);
+  assert('niceScale ticks ascending', ns.ticks.length >= 2 && ns.ticks[0] < ns.ticks[ns.ticks.length - 1]);
+  var nsFlat = C.niceScale(100, 100);
+  assert('niceScale handles flat input', nsFlat.max > nsFlat.min && nsFlat.ticks.length >= 2);
 });

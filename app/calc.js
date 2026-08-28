@@ -166,14 +166,86 @@
     return out;
   }
 
+  var PUPIL_NUMBER_PHASES = [
+    'Independent school',
+    'Non-maintained special school',
+    'State-funded alternative provision',
+    'State-funded nursery',
+    'State-funded primary',
+    'State-funded secondary',
+    'State-funded special school'
+  ];
+
+  function latestPeriods(timePeriodOptions, n) {
+    n = n || 5;
+    var sorted = (timePeriodOptions || []).slice().sort(function (a, b) {
+      return a.period < b.period ? 1 : (a.period > b.period ? -1 : 0);
+    });
+    return sorted.slice(0, n).reverse();
+  }
+
+  function pivotPupilCounts(decodedRows) {
+    var map = new Map();
+    (decodedRows || []).forEach(function (row) {
+      var phase = canonicalPhase(row.filters && row.filters.phase_type_grouping);
+      if (PUPIL_NUMBER_PHASES.indexOf(phase) === -1) { return; }
+      var cell = row.values && row.values.total_pupil_count;
+      if (!cell) { return; }
+      var slot = ensure(map, phase);
+      assertNoConflict(slot, row.period, cell, 'pupilNumbers', phase);
+      slot[row.period] = cell;
+    });
+    return map;
+  }
+
+  function assembleTrend(pivot, periods) {
+    var rows = PUPIL_NUMBER_PHASES.map(function (phase) {
+      var byPeriod = pivot.get(phase) || {};
+      var cells = periods.map(function (p) {
+        var c = byPeriod[p];
+        if (c && typeof c.n === 'number' && isFinite(c.n)) { return { n: c.n, raw: c.raw }; }
+        return { n: null, raw: 'n/a' };
+      });
+      var base = cells[0] && cells[0].n;
+      var indexed = cells.map(function (c) {
+        if (typeof base !== 'number' || !isFinite(base) || base === 0 ||
+            typeof c.n !== 'number' || !isFinite(c.n)) { return null; }
+        return Math.round((c.n / base) * 1000) / 10;
+      });
+      return { phase: phase, cells: cells, indexed: indexed };
+    });
+    return { periods: periods.slice(), rows: rows };
+  }
+
+  function niceScale(min, max, targetTicks) {
+    targetTicks = targetTicks || 4;
+    if (!(max > min)) { max = min + 1; min = min - 1; }
+    var rawStep = (max - min) / targetTicks;
+    var mag = Math.pow(10, Math.floor(Math.log(rawStep) / Math.LN10));
+    var norm = rawStep / mag;
+    var step = (norm >= 5 ? 10 : norm >= 2 ? 5 : norm >= 1 ? 2 : 1) * mag;
+    var niceMin = Math.floor(min / step) * step;
+    var niceMax = Math.ceil(max / step) * step;
+    var ticks = [];
+    for (var t = niceMin; t <= niceMax + step * 1e-9; t += step) {
+      ticks.push(Math.round(t * 1e6) / 1e6);
+    }
+    return { min: niceMin, max: niceMax, step: step, ticks: ticks };
+  }
+
   window.PC_CALC = {
     CANONICAL_PHASES: CANONICAL_PHASES,
     PHASE_ALIASES: PHASE_ALIASES,
     METRICS: METRICS,
+    PUPIL_NUMBER_PHASES: PUPIL_NUMBER_PHASES,
     deriveGeoLevel: deriveGeoLevel,
     canonicalPhase: canonicalPhase,
     computeLangPercent: computeLangPercent,
     pivotRows: pivotRows,
-    assembleTable: assembleTable
+    assembleTable: assembleTable,
+    latestPeriods: latestPeriods,
+    pivotPupilCounts: pivotPupilCounts,
+    assembleTrend: assembleTrend,
+    niceScale: niceScale
   };
 })();

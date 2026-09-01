@@ -282,8 +282,26 @@ runTests(function () {
   supPivot.set('State-funded primary', { '2021/2022': { n: null, raw: 'c' }, '2022/2023': { n: 120, raw: '120' } });
   var supTrend = C.assembleTrend(supPivot, ['2021/2022', '2022/2023']);
   var supPrim = supTrend.rows.filter(function (r) { return r.phase === 'State-funded primary'; })[0];
-  assertEqual('assembleTrend suppressed base -> indexed[1] null', supPrim.indexed[1], null);
+  // First year suppressed: no index for it, but the line still starts (at 100)
+  // from the first year that DOES have data.
+  assertEqual('assembleTrend suppressed first year -> indexed null', supPrim.indexed[0], null);
+  assertEqual('assembleTrend indexes to first available year', supPrim.indexed[1], 100);
   assertEqual('assembleTrend suppressed cell keeps publisher symbol', supPrim.cells[0].raw, 'c');
+
+  // Ragged start (e.g. an LA with no 2019/20 row): the phase is indexed to its
+  // OWN earliest year with data, so the line plots instead of vanishing.
+  var raggedPivot = new Map();
+  raggedPivot.set('State-funded primary', {
+    '2019/2020': { n: null, raw: 'n/a' },
+    '2020/2021': { n: 5000, raw: '5000' },
+    '2021/2022': { n: 5250, raw: '5250' }
+  });
+  var raggedTrend = C.assembleTrend(raggedPivot, ['2019/2020', '2020/2021', '2021/2022']);
+  var raggedPrim = raggedTrend.rows.filter(function (r) { return r.phase === 'State-funded primary'; })[0];
+  assertEqual('assembleTrend ragged: pre-data year is null', raggedPrim.indexed[0], null);
+  assertEqual('assembleTrend ragged: first data year = 100', raggedPrim.indexed[1], 100);
+  assertEqual('assembleTrend ragged: later year relative to first', raggedPrim.indexed[2], 105);
+  assertEqual('assembleTrend ragged: changePct over available years', raggedPrim.changePct, 5);
 
   // Fractional index: 3659508 / 3567378 = 1.02583… -> 102.6 after 1-dp rounding.
   var fracPivot = new Map();
@@ -307,7 +325,7 @@ runTests(function () {
   assertEqual('assembleTrend changePct primary 5yr', chgPrim.changePct, -4);
   var chgSec = chgTrend.rows.filter(function (r) { return r.phase === 'State-funded secondary'; })[0];
   assertEqual('assembleTrend changePct missing endpoints is null', chgSec.changePct, null);
-  assertEqual('assembleTrend changePct null when base suppressed', supPrim.changePct, null);
+  assertEqual('assembleTrend changePct null with only one data year', supPrim.changePct, null);
 
   var ns = C.niceScale(88, 123);
   assert('niceScale covers min', ns.min <= 88);

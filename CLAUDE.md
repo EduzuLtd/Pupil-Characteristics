@@ -139,8 +139,11 @@ table carries a `<caption>` naming the selection that produced it).
 - **Suppressed values** (`c`, `x`, `z`, `low`, `""`) decode to `{ n: null }`.
   `computeLangPercent` returns `null` if any *present* component count is `null`;
   an *absent* component key still counts as 0. `assembleTrend` keeps the
-  publisher's symbol for a suppressed cell and returns `changePct: null` /
-  `indexed: null` when an endpoint is suppressed.
+  publisher's symbol for a suppressed cell; it indexes each phase line to that
+  phase's **first year that has a value** (not the fixed first column), so an
+  LA missing the earliest year — e.g. Gateshead has no 2019/20 row — still
+  plots. `changePct` is that phase's first-available → last-available year, or
+  `null` if it has fewer than two years of data.
 - **Reconciliation anchors** (guarded by `smoke.html`):
   - Hertfordshire LA, 2025/26, `State-funded secondary` → senEhc `3.51088699954`,
     senSupport `13.50994349453`, fsmEligible `17.2617965564703`, eal `≈15.7345`.

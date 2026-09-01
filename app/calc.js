@@ -219,17 +219,25 @@
         if (c && c.n === null) { return { n: null, raw: c.raw }; }
         return { n: null, raw: 'n/a' };
       });
-      var base = cells[0] && cells[0].n;
-      var last = cells.length ? cells[cells.length - 1].n : null;
+      // Index each phase to its OWN earliest year that has a value — not the
+      // fixed first column — so a phase missing the first year (e.g. an LA with
+      // no 2019/20 row) still plots, starting at 100 wherever its data begins.
+      var firstIdx = -1, lastIdx = -1;
+      for (var i = 0; i < cells.length; i++) {
+        if (typeof cells[i].n === 'number' && isFinite(cells[i].n)) {
+          if (firstIdx === -1) { firstIdx = i; }
+          lastIdx = i;
+        }
+      }
+      var base = firstIdx === -1 ? null : cells[firstIdx].n;
       var indexed = cells.map(function (c) {
-        if (typeof base !== 'number' || !isFinite(base) || base === 0 ||
-            typeof c.n !== 'number' || !isFinite(c.n)) { return null; }
+        if (base == null || base === 0 || typeof c.n !== 'number' || !isFinite(c.n)) { return null; }
         return Math.round((c.n / base) * 1000) / 10;
       });
-      // % change from the first shown year to the last; null if either endpoint is missing/zero.
-      var changePct = (typeof base === 'number' && isFinite(base) && base !== 0 &&
-        typeof last === 'number' && isFinite(last))
-        ? Math.round(((last - base) / base) * 1000) / 10
+      // % change from the phase's first available year to its last; null unless
+      // there are at least two distinct years with data.
+      var changePct = (base != null && base !== 0 && firstIdx !== lastIdx)
+        ? Math.round(((cells[lastIdx].n - base) / base) * 1000) / 10
         : null;
       return { phase: phase, cells: cells, indexed: indexed, changePct: changePct };
     });

@@ -438,7 +438,7 @@
     });
     window.PC_CHART.renderLineChart(chartHost, {
       xLabels: trend.periods.map(shortYear),
-      yLabel: 'Index (earliest year = 100)',
+      yLabel: 'Index (first year with data = 100)',
       series: series
     });
   }

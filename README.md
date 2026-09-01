@@ -33,7 +33,7 @@ The app has two views, chosen by a toggle:
 
 - **Characteristics** — the phase × pupil-characteristics table (SEN EHC %, SEN
   support %, FSM eligible %, first-language-not-English %) for one academic year.
-- **Pupil numbers** — total pupil headcount by school phase over the five most
+- **Pupil numbers** — total pupil headcount by school phase over the seven most
   recent academic years (derived from live metadata, so it auto-advances), with a
   line chart of each phase indexed to 100 at the earliest year.
 

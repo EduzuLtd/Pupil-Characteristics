@@ -113,11 +113,11 @@
     log('MULTIPHASE OK: ' + mpRows.length + ' LA row(s); secondary EHC % = ' +
         secEhc.values.pupil_percent.n);
 
-    // --- Pupil-numbers trend view: one query, 7 phases x latest 5 years ---
+    // --- Pupil-numbers trend view: one query, 7 phases x latest 7 years ---
     var pnMeta = await E.loadMeta(C.datasets.pupilNumbers);
-    var pnPeriods = window.PC_CALC.latestPeriods(E.timePeriodOptions(pnMeta), 5);
-    if (pnPeriods.length !== 5) {
-      log('SMOKE FAIL: expected 5 recent periods for pupilNumbers, got ' + pnPeriods.length);
+    var pnPeriods = window.PC_CALC.latestPeriods(E.timePeriodOptions(pnMeta), 7);
+    if (pnPeriods.length !== 7) {
+      log('SMOKE FAIL: expected 7 recent periods for pupilNumbers, got ' + pnPeriods.length);
       return;
     }
     var pnTotalId = E.resolveFilterOptionId(pnMeta, 'phase_type_grouping', 'Total');
@@ -135,8 +135,8 @@
     });
     var pnJson = await E.runQuery(C.datasets.pupilNumbers, pnBody);
     var pnRows = E.decodeRows(pnMeta, pnJson);
-    if (pnRows.length !== pnPhaseIds.length * 5) {
-      log('SMOKE FAIL: pupilNumbers expected ' + (pnPhaseIds.length * 5) + ' rows, got ' + pnRows.length);
+    if (pnRows.length !== pnPhaseIds.length * 7) {
+      log('SMOKE FAIL: pupilNumbers expected ' + (pnPhaseIds.length * 7) + ' rows, got ' + pnRows.length);
       return;
     }
     var pnTrend = window.PC_CALC.assembleTrend(

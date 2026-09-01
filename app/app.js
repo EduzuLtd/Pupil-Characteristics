@@ -339,7 +339,7 @@
     return Promise.resolve().then(function () {
       return EES.loadMeta(CFG.datasets.pupilNumbers);
     }).then(function (meta) {
-      var periods = CALC.latestPeriods(EES.timePeriodOptions(meta), 5);
+      var periods = CALC.latestPeriods(EES.timePeriodOptions(meta), 7);
       return EES.runQuery(CFG.datasets.pupilNumbers, pupilNumbersBody(meta, periods))
         .then(function (resp) { return { meta: meta, periods: periods, resp: resp }; });
     }).then(function (ctx) {

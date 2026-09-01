@@ -238,7 +238,7 @@ runTests(function () {
   assertEqual('latestPeriods count', lp.length, 5);
   assertEqual('latestPeriods oldest first', lp[0].period, '2021/2022');
   assertEqual('latestPeriods newest last', lp[4].period, '2025/2026');
-  assertEqual('latestPeriods default n', C.latestPeriods(tp).length, 5);
+  assertEqual('latestPeriods default n is 7', C.latestPeriods(tp).length, 7);
   var lpShort = C.latestPeriods(tp.slice(0, 3), 5);
   assertEqual('latestPeriods short input', lpShort.length, 3);
   assert('latestPeriods short input still ascending', lpShort[0].period < lpShort[2].period);

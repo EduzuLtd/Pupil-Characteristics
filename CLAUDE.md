@@ -14,7 +14,7 @@ Two views, chosen by a toggle (`#viewToggle`):
 - **Characteristics** — pick an academic year and a geography (National / Region /
   Local authority); see school-phase rows against four published metrics
   (SEN EHC %, SEN support %, FSM eligible %, first-language-not-English %).
-- **Pupil numbers** — total pupil headcount by phase over the **five most recent
+- **Pupil numbers** — total pupil headcount by phase over the **seven most recent
   academic years** (derived live from metadata, so it auto-advances), a
   first-to-last **% change** column, and an SVG line chart with each phase
   **indexed to 100** at the earliest year. A "Show phases" checkbox row
@@ -46,7 +46,7 @@ this environment — do not reach for them).
   API end-to-end, prints `SMOKE PASS` / `SMOKE FAIL`. It cross-checks every name
   in `regions.js` against all three characteristics datasets' live location
   metadata, guards the workbook reconciliation values (see below), and runs one
-  pupil-numbers query (7 phases × latest 5 years = 35 rows). Run it after any
+  pupil-numbers query (7 phases × latest 7 years = 49 rows). Run it after any
   change to `ees.js`, `calc.js`, `app.js`, `regions.js`, or `config.js`.
 - **Verify UI/logic in the console:**
   `PC_APP.STATE.region = 'East of England'; PC_APP.STATE.la = 'Hertfordshire';
@@ -98,7 +98,7 @@ this environment — do not reach for them).
   `PC_CALC.assembleTable` → `renderTable`.
 - **Pupil numbers:** lazy `loadMeta(pupilNumbers)` on first switch, then **one**
   query — `phase_type_grouping` varied to the 7 non-`Total` ids, `timePeriods.in`
-  the 5 latest periods, everything else pinned to `Total`, indicator
+  the 7 latest periods, everything else pinned to `Total`, indicator
   `total_pupil_count` — → `decodeRows` → `pivotPupilCounts` → `assembleTrend` →
   `renderTrend` (table + `PC_CHART.renderLineChart`). Ticking phase checkboxes
   re-renders from `STATE.lastTrend` with **no** refetch.
@@ -144,7 +144,7 @@ table carries a `<caption>` naming the selection that produced it).
 - **Reconciliation anchors** (guarded by `smoke.html`):
   - Hertfordshire LA, 2025/26, `State-funded secondary` → senEhc `3.51088699954`,
     senSupport `13.50994349453`, fsmEligible `17.2617965564703`, eal `≈15.7345`.
-  - National, latest 5 years, `State-funded primary` → latest `total_pupil_count`
+  - National, latest 7 years, `State-funded primary` → latest `total_pupil_count`
     in the 4.3M–4.7M band, `indexed[0] === 100`.
   A change here means something regressed.
 - `runQuery` throws if `paging.totalResults > pageSize` (silent truncation) or if

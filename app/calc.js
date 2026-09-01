@@ -177,7 +177,7 @@
   ];
 
   function latestPeriods(timePeriodOptions, n) {
-    n = n || 5;
+    n = n || 7;
     var sorted = (timePeriodOptions || []).slice().sort(function (a, b) {
       return a.period < b.period ? 1 : (a.period > b.period ? -1 : 0);
     });

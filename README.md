@@ -72,3 +72,10 @@ DfE occasionally republishes datasets under new IDs. To update:
 ## Deploy
 
 Push to `main` on GitHub → Netlify auto-deploys (`netlify.toml`: publish `app`, no build).
+
+## Licence
+
+Provided free of charge by Eduzu Ltd — Educational Services
+(phelme@eduzu.org.uk). Released under the MIT Licence; see [`LICENSE`](LICENSE).
+Data is Crown copyright from the DfE Explore Education Statistics service, used
+under the Open Government Licence v3.0.

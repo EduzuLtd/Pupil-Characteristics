@@ -13,6 +13,7 @@ thead th, tbody th[scope="row"] { text-align: left; background: #f4f4f4; }
 thead th:first-child, tbody th[scope="row"] { white-space: nowrap; }
 tbody th[scope="row"] { font-weight: 600; }
 .note { color: #555; font-size: 0.85rem; margin-top: 1rem; }
+.footer { margin-top: 2rem; padding-top: 0.8rem; border-top: 1px solid #ccc; color: #555; font-size: 0.8rem; }
 code { background: #eee; padding: 0 0.2rem; }
 .toggle { display: inline-flex; margin: 0.75rem 0 0.25rem; border: 1px solid #ccc; border-radius: 4px; overflow: hidden; }
 .toggle button { font: inherit; padding: 0.35rem 0.9rem; border: 0; background: #f4f4f4; color: inherit; cursor: pointer; }
@@ -39,6 +40,7 @@ th.chg-head { white-space: nowrap; }
   thead th, tbody th[scope="row"] { background: #333; }
   th, td { border-color: #555; }
   .banner { background: #4a3f1e; border-color: #6b5a26; }
+  .footer { border-color: #555; color: #aaa; }
   code { background: #333; }
   .toggle, .toggle button + button { border-color: #555; }
   .toggle button { background: #333; }

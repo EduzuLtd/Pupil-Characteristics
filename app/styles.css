@@ -28,6 +28,11 @@ code { background: #eee; padding: 0 0.2rem; }
 .phase-all { font: inherit; font-size: 0.8rem; padding: 0.15rem 0.5rem; margin-right: 1rem; border: 1px solid #ccc; border-radius: 4px; background: #f4f4f4; color: inherit; cursor: pointer; }
 td.chg-pos { color: #1a7f37; }
 td.chg-neg { color: #b3261e; }
+th.chg-head { white-space: nowrap; }
+/* Pupil-numbers table has 9 columns (phase + 7 years + change) — keep it compact
+   so it fits without a horizontal scrollbar at typical widths. */
+.trend-table { font-size: 0.82rem; }
+.trend-table th, .trend-table td { padding: 0.3rem 0.45rem; }
 @media (prefers-color-scheme: dark) {
   body { color: #eee; }
   .src, .note { color: #aaa; }

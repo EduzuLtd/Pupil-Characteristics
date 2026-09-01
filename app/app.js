@@ -413,7 +413,7 @@
     var cap = caption ? '<caption>' + esc(caption) + '</caption>' : '';
     var head = '<thead><tr><th>Phase type</th>' +
       trend.periods.map(function (p) { return '<th>' + esc(shortYear(p)) + '</th>'; }).join('') +
-      '<th>Change, ' + esc(lo + '–' + hi) + '</th>' +
+      '<th class="chg-head">Change<br>' + esc(lo + '–' + hi) + '</th>' +
       '</tr></thead>';
     var body = '<tbody>' + shown.map(function (r) {
       var chgClass = (typeof r.changePct === 'number' && isFinite(r.changePct))
@@ -424,7 +424,7 @@
         '<td' + chgClass + '>' + esc(fmtChange(r.changePct)) + '</td>' +
         '</tr>';
     }).join('') + '</tbody>';
-    host.innerHTML = '<table>' + cap + head + body + '</table>';
+    host.innerHTML = '<table class="trend-table">' + cap + head + body + '</table>';
 
     // Colour each line by the phase's fixed position in PUPIL_NUMBER_PHASES, so a
     // phase keeps its colour regardless of which others are currently shown.

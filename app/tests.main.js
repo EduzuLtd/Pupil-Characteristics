@@ -327,6 +327,13 @@ runTests(function () {
   assertEqual('assembleTrend changePct missing endpoints is null', chgSec.changePct, null);
   assertEqual('assembleTrend changePct null with only one data year', supPrim.changePct, null);
 
+  // changeFrom / changeTo expose the actual span the % change was measured over.
+  assertEqual('assembleTrend changeFrom (full window)', chgPrim.changeFrom, '2021/2022');
+  assertEqual('assembleTrend changeTo (full window)', chgPrim.changeTo, '2025/2026');
+  assertEqual('assembleTrend ragged changeFrom = first data year', raggedPrim.changeFrom, '2020/2021');
+  assertEqual('assembleTrend ragged changeTo = last data year', raggedPrim.changeTo, '2021/2022');
+  assertEqual('assembleTrend changeFrom null when no data', chgSec.changeFrom, null);
+
   var ns = C.niceScale(88, 123);
   assert('niceScale covers min', ns.min <= 88);
   assert('niceScale covers max', ns.max >= 123);

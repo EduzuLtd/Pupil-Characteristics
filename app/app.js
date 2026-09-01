@@ -408,20 +408,26 @@
       chartHost.innerHTML = '';
       return;
     }
-    var lo = shortYear(trend.periods[0]);
-    var hi = shortYear(trend.periods[trend.periods.length - 1]);
+    var winFrom = trend.periods[0];
+    var winTo = trend.periods[trend.periods.length - 1];
     var cap = caption ? '<caption>' + esc(caption) + '</caption>' : '';
     var head = '<thead><tr><th>Phase type</th>' +
       trend.periods.map(function (p) { return '<th>' + esc(shortYear(p)) + '</th>'; }).join('') +
-      '<th class="chg-head">Change<br>' + esc(lo + '–' + hi) + '</th>' +
+      '<th>Change</th>' +
       '</tr></thead>';
     var body = '<tbody>' + shown.map(function (r) {
       var chgClass = (typeof r.changePct === 'number' && isFinite(r.changePct))
         ? (r.changePct > 0 ? ' class="chg-pos"' : r.changePct < 0 ? ' class="chg-neg"' : '')
         : '';
+      // Show the actual span only when it is narrower than the full window
+      // (new / abolished LAs), otherwise the number alone.
+      var span = '';
+      if (r.changePct != null && (r.changeFrom !== winFrom || r.changeTo !== winTo)) {
+        span = ' <span class="chg-span">(' + esc(shortYear(r.changeFrom) + '–' + shortYear(r.changeTo)) + ')</span>';
+      }
       return '<tr><th scope="row">' + esc(r.phase) + '</th>' +
         r.cells.map(function (c) { return '<td>' + fmtCount(c) + '</td>'; }).join('') +
-        '<td' + chgClass + '>' + esc(fmtChange(r.changePct)) + '</td>' +
+        '<td' + chgClass + '>' + esc(fmtChange(r.changePct)) + span + '</td>' +
         '</tr>';
     }).join('') + '</tbody>';
     host.innerHTML = '<table class="trend-table">' + cap + head + body + '</table>';

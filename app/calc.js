@@ -234,12 +234,20 @@
         if (base == null || base === 0 || typeof c.n !== 'number' || !isFinite(c.n)) { return null; }
         return Math.round((c.n / base) * 1000) / 10;
       });
-      // % change from the phase's first available year to its last; null unless
-      // there are at least two distinct years with data.
+      // % change from the phase's first available year to its last, plus the two
+      // period strings that span was measured over (so the table can show it when
+      // it differs from the full window). null unless there are two data years.
       var changePct = (base != null && base !== 0 && firstIdx !== lastIdx)
         ? Math.round(((cells[lastIdx].n - base) / base) * 1000) / 10
         : null;
-      return { phase: phase, cells: cells, indexed: indexed, changePct: changePct };
+      return {
+        phase: phase,
+        cells: cells,
+        indexed: indexed,
+        changePct: changePct,
+        changeFrom: firstIdx === -1 ? null : periods[firstIdx],
+        changeTo: lastIdx === -1 ? null : periods[lastIdx]
+      };
     });
     return { periods: periods.slice(), rows: rows };
   }

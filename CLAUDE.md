@@ -52,7 +52,8 @@ this environment — do not reach for them).
   `PC_APP.STATE.region = 'East of England'; PC_APP.STATE.la = 'Hertfordshire';
   await PC_APP.refresh();` then read `PC_APP.STATE.lastTable`. For the trend view:
   `PC_APP.setView('pupilNumbers')` then, after a moment, read
-  `PC_APP.STATE.lastTrend` (`{ periods, rows:[{ phase, cells, indexed, changePct }] }`).
+  `PC_APP.STATE.lastTrend`
+  (`{ periods, rows:[{ phase, cells, indexed, changePct, changeFrom, changeTo }] }`).
 - **Deploy:** push to `main` → Netlify auto-deploys `app/` (`netlify.toml`:
   `publish = "app"`, `command = "true"`). Commit/push only when asked.
 
@@ -142,8 +143,10 @@ table carries a `<caption>` naming the selection that produced it).
   publisher's symbol for a suppressed cell; it indexes each phase line to that
   phase's **first year that has a value** (not the fixed first column), so an
   LA missing the earliest year — e.g. Gateshead has no 2019/20 row — still
-  plots. `changePct` is that phase's first-available → last-available year, or
-  `null` if it has fewer than two years of data.
+  plots. `changePct` is that phase's first-available → last-available year
+  (`changeFrom` / `changeTo` name that span; `renderTrend` prints it in the
+  Change cell only when it is narrower than the view's 7-year window), or
+  `null` if the phase has fewer than two years of data.
 - **Reconciliation anchors** (guarded by `smoke.html`):
   - Hertfordshire LA, 2025/26, `State-funded secondary` → senEhc `3.51088699954`,
     senSupport `13.50994349453`, fsmEligible `17.2617965564703`, eal `≈15.7345`.

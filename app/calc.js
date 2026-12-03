@@ -11,14 +11,21 @@
   ];
 
   var PHASE_ALIASES = {
-    'State-funded AP school': 'State-funded alternative provision'
+    'State-funded AP school': 'State-funded alternative provision',
+    'Primary': 'State-funded primary',
+    'Secondary': 'State-funded secondary',
+    'Special': 'State-funded special school'
   };
 
   var METRICS = [
     { key: 'senEhc', label: 'SEN EHC %' },
     { key: 'senSupport', label: 'SEN support %' },
     { key: 'fsmEligible', label: 'FSM eligible %' },
-    { key: 'eal', label: 'First language not English %' }
+    { key: 'eal', label: 'First language not English %' },
+    { key: 'attendance', label: 'Attendance % (latest, YTD)' },
+    { key: 'absence', label: 'Absence % (latest, YTD)' },
+    { key: 'authorisedAbsence', label: 'Authorised absence % (YTD)' },
+    { key: 'unauthorisedAbsence', label: 'Unauthorised absence % (YTD)' }
   ];
 
   function isSet(v) { return !!v && v !== 'All'; }
@@ -57,6 +64,13 @@
     'First language known or believed to be English': 'english',
     'First language known or believed to be other than English': 'other',
     'Unknown': 'unknown'
+  };
+
+  var ATTENDANCE_REASON_TO_METRIC = {
+    'Overall attendance': 'attendance',
+    'Overall absence': 'absence',
+    'All authorised': 'authorisedAbsence',
+    'All unauthorised': 'unauthorisedAbsence'
   };
 
   function ensure(map, phase) {
@@ -128,6 +142,19 @@
       return map;
     }
 
+    if (datasetKey === 'attendance') {
+      for (i = 0; i < decodedRows.length; i++) {
+        row = decodedRows[i];
+        var attMetricKey = ATTENDANCE_REASON_TO_METRIC[row.filters.attendance_reason];
+        if (!attMetricKey) { continue; }
+        phase = canonicalPhase(row.filters.education_phase);
+        var attTarget = ensure(map, phase);
+        assertNoConflict(attTarget, attMetricKey, row.values.session_percent, 'attendance', phase);
+        attTarget[attMetricKey] = row.values.session_percent;
+      }
+      return map;
+    }
+
     return map;
   }
 
@@ -138,6 +165,7 @@
         var src;
         if (m.key === 'senEhc' || m.key === 'senSupport') { src = pivots.sen.get(phase); }
         else if (m.key === 'fsmEligible') { src = pivots.fsm.get(phase); }
+        else if (m.key === 'attendance' || m.key === 'absence' || m.key === 'authorisedAbsence' || m.key === 'unauthorisedAbsence') { src = pivots.attendance.get(phase); }
         else { src = pivots.language.get(phase); }
         var cell = src && src[m.key];
         if (cell && typeof cell.n === 'number') { return { key: m.key, n: cell.n, raw: cell.raw }; }
@@ -151,7 +179,7 @@
     // Surface phase labels that arrived from the API but map to no canonical row —
     // their figures are being dropped from the table.
     var unmapped = {};
-    ['sen', 'fsm', 'language'].forEach(function (k) {
+    ['sen', 'fsm', 'language', 'attendance'].forEach(function (k) {
       var mp = pivots[k];
       if (!mp || typeof mp.forEach !== 'function') { return; }
       mp.forEach(function (_v, phaseKey) {
@@ -182,6 +210,20 @@
       return a.period < b.period ? 1 : (a.period > b.period ? -1 : 0);
     });
     return sorted.slice(0, n).reverse();
+  }
+
+  // The single latest time period, sorted by (period, code) together — code
+  // alone would misorder across a calendar-year rollover (the weekly attendance
+  // dataset's `period` is the DfE calendar year, which rolls over mid-academic-
+  // year while `code`, e.g. "W37", resets).
+  function latestWeek(timePeriodOptions) {
+    var sorted = (timePeriodOptions || []).slice().sort(function (a, b) {
+      if (a.period !== b.period) { return a.period < b.period ? 1 : -1; }
+      return a.code < b.code ? 1 : (a.code > b.code ? -1 : 0);
+    });
+    if (!sorted.length) { throw new Error('latestWeek: no time periods'); }
+    var first = sorted[0];
+    return { period: first.period, code: first.code, label: first.label || (first.period + ' ' + first.code) };
   }
 
   function pivotPupilCounts(decodedRows) {
@@ -279,6 +321,7 @@
     pivotRows: pivotRows,
     assembleTable: assembleTable,
     latestPeriods: latestPeriods,
+    latestWeek: latestWeek,
     pivotPupilCounts: pivotPupilCounts,
     assembleTrend: assembleTrend,
     niceScale: niceScale

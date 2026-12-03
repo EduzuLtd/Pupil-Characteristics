@@ -31,5 +31,21 @@ window.PC_FIX = {
     { geographicLevel: 'LA', period: '2025/2026',
       filters: { phase_type_grouping: 'State-funded secondary', first_language: 'Unknown' },
       values: { pupil_count: { n: 513, raw: '513' } } }
+  ],
+  attendanceRows: [
+    { filters: { attendance_reason: 'Overall attendance', education_phase: 'Primary' },
+      values: { session_percent: { n: 95.5, raw: '95.5' } } },
+    { filters: { attendance_reason: 'Overall absence', education_phase: 'Primary' },
+      values: { session_percent: { n: 4.5, raw: '4.5' } } },
+    { filters: { attendance_reason: 'All authorised', education_phase: 'Primary' },
+      values: { session_percent: { n: 3.19, raw: '3.19' } } },
+    { filters: { attendance_reason: 'All unauthorised', education_phase: 'Primary' },
+      values: { session_percent: { n: 1.3, raw: '1.3' } } },
+    { filters: { attendance_reason: 'Overall attendance', education_phase: 'Special' },
+      values: { session_percent: { n: 87.75, raw: '87.75' } } },
+    { filters: { attendance_reason: 'Overall attendance', education_phase: 'Secondary' },
+      values: { session_percent: { n: null, raw: 'x' } } },
+    { filters: { attendance_reason: 'Overall attendance', education_phase: 'All schools' },
+      values: { session_percent: { n: 94.09, raw: '94.09' } } }
   ]
 };

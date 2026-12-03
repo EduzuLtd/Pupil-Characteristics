@@ -7,7 +7,7 @@ runTests(function () {
   assertEqual('CANONICAL_PHASES[2]', C.CANONICAL_PHASES[2], 'State-funded alternative provision');
   assertEqual('CANONICAL_PHASES last', C.CANONICAL_PHASES[7], 'Total');
   assertEqual('METRICS keys', C.METRICS.map(function (m) { return m.key; }).join(','),
-    'senEhc,senSupport,fsmEligible,eal');
+    'senEhc,senSupport,fsmEligible,eal,attendance,absence,authorisedAbsence,unauthorisedAbsence');
 
   assertEqual('deriveGeoLevel none', C.deriveGeoLevel('All', 'All'), 'NAT');
   assertEqual('deriveGeoLevel empty', C.deriveGeoLevel('', ''), 'NAT');
@@ -52,6 +52,45 @@ runTests(function () {
   var langPivot = C.pivotRows('language', window.PC_FIX.langRows);
   assertClose('pivot lang secondary', langPivot.get('State-funded secondary').eal.n, 15.73451865519085, 1e-7);
 
+  assertEqual('canonicalPhase Primary alias', C.canonicalPhase('Primary'), 'State-funded primary');
+  assertEqual('canonicalPhase Secondary alias', C.canonicalPhase('Secondary'), 'State-funded secondary');
+  assertEqual('canonicalPhase Special alias', C.canonicalPhase('Special'), 'State-funded special school');
+  assertEqual('canonicalPhase All schools unaliased', C.canonicalPhase('All schools'), 'All schools');
+
+  var attPivot = C.pivotRows('attendance', window.PC_FIX.attendanceRows);
+  assertClose('pivot attendance primary', attPivot.get('State-funded primary').attendance.n, 95.5, 1e-9);
+  assertClose('pivot absence primary', attPivot.get('State-funded primary').absence.n, 4.5, 1e-9);
+  assertClose('pivot authorised primary', attPivot.get('State-funded primary').authorisedAbsence.n, 3.19, 1e-9);
+  assertClose('pivot unauthorised primary', attPivot.get('State-funded primary').unauthorisedAbsence.n, 1.3, 1e-9);
+  assertClose('pivot attendance special (aliased)', attPivot.get('State-funded special school').attendance.n, 87.75, 1e-9);
+  assertEqual('pivot attendance suppressed secondary', attPivot.get('State-funded secondary').attendance.n, null);
+  assert('pivot attendance keeps All schools unaliased, not merged into Total', attPivot.has('All schools') && !attPivot.has('Total'));
+
+  // pivotRows duplicate-detection, same pattern as the existing sen/language checks
+  var attDupThrew = false;
+  try {
+    C.pivotRows('attendance', [
+      { filters: { attendance_reason: 'Overall attendance', education_phase: 'Primary' },
+        values: { session_percent: { n: 95.5, raw: '95.5' } } },
+      { filters: { attendance_reason: 'Overall attendance', education_phase: 'Primary' },
+        values: { session_percent: { n: 10, raw: '10' } } }
+    ]);
+  } catch (e) { attDupThrew = /duplicate attendance row/.test(e.message); }
+  assert('pivotRows throws on conflicting duplicate attendance row', attDupThrew);
+
+  // latestWeek: must sort by (period, code) together — code alone would misorder
+  // across a calendar-year rollover (period rolls 2026->2027 in January while
+  // code resets to W01).
+  var rollover = [
+    { period: '2026', code: 'W50', label: '2026 Week 50' },
+    { period: '2027', code: 'W05', label: '2027 Week 5' },
+    { period: '2026', code: 'W49', label: '2026 Week 49' }
+  ];
+  assertEqual('latestWeek picks the later period, not the lexically later code',
+    C.latestWeek(rollover).label, '2027 Week 5');
+  assertEqual('latestWeek within one period picks the highest code',
+    C.latestWeek(rollover.slice(0, 1).concat(rollover.slice(2))).label, '2026 Week 50');
+
   // pivotRows duplicate-detection (I4): a collapsed cross-product would otherwise
   // write two differing values to one (phase, slot) and silently keep the last.
   var senDupRows = [
@@ -82,12 +121,18 @@ runTests(function () {
   assert('pivotRows throws on conflicting duplicate language slot', langDupThrew);
 
   // assembleTable
-  var table = C.assembleTable({ sen: senPivot, fsm: fsmPivot, language: langPivot });
+  var table = C.assembleTable({ sen: senPivot, fsm: fsmPivot, language: langPivot, attendance: attPivot });
   var secondary = table.filter(function (r) { return r.phase === 'State-funded secondary'; })[0];
   assert('table has secondary row', !!secondary);
-  assertEqual('secondary cell count', secondary.cells.length, 4);
+  assertEqual('secondary cell count', secondary.cells.length, 8);
   assertClose('secondary senEhc cell', secondary.cells[0].n, 3.51088699954, 1e-9);
   assertClose('secondary eal cell', secondary.cells[3].n, 15.73451865519085, 1e-7);
+
+  var tableWithAtt = C.assembleTable({ sen: senPivot, fsm: fsmPivot, language: langPivot, attendance: attPivot });
+  assert('assembleTable has no All schools row', !tableWithAtt.some(function (r) { return r.phase === 'All schools'; }));
+  var totalRow = tableWithAtt.filter(function (r) { return r.phase === 'Total'; })[0];
+  assert('Total row attendance cell is n/a, not merged from All schools', !totalRow || totalRow.cells[4].n === null);
+
   var nursery = table.filter(function (r) { return r.phase === 'State-funded nursery'; })[0];
   assert('empty phase omitted (nursery)', !nursery);
   var independent = table.filter(function (r) { return r.phase === 'Independent school'; })[0];
@@ -105,7 +150,7 @@ runTests(function () {
   console.warn = function (m) { warnCalls.push(String(m)); };
   var weirdTable;
   try {
-    weirdTable = C.assembleTable({ sen: weirdSen, fsm: new Map(), language: new Map() });
+    weirdTable = C.assembleTable({ sen: weirdSen, fsm: new Map(), language: new Map(), attendance: new Map() });
   } finally {
     console.warn = origWarn;
   }

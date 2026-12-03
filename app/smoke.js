@@ -156,6 +156,60 @@
     log('PUPIL NUMBERS OK: ' + pnRows.length + ' rows; primary latest = ' +
         latestPrim.toLocaleString('en-GB') + '; indexed[0] = 100');
 
+    // --- Attendance: live year-to-date %, relationship checks only (this feed
+    // changes every week it is run, unlike the annual SEN/FSM/EAL anchors above) ---
+    var attMeta = metas.attendance;
+    var attWeek = window.PC_CALC.latestWeek(E.timePeriodOptions(attMeta));
+    var attReasonIds = [
+      E.resolveFilterOptionId(attMeta, 'attendance_reason', 'Overall attendance'),
+      E.resolveFilterOptionId(attMeta, 'attendance_reason', 'Overall absence'),
+      E.resolveFilterOptionId(attMeta, 'attendance_reason', 'All authorised'),
+      E.resolveFilterOptionId(attMeta, 'attendance_reason', 'All unauthorised')
+    ];
+    var attPhaseIds = [
+      E.resolveFilterOptionId(attMeta, 'education_phase', 'Primary'),
+      E.resolveFilterOptionId(attMeta, 'education_phase', 'Secondary'),
+      E.resolveFilterOptionId(attMeta, 'education_phase', 'Special')
+    ];
+    var attConstrained = ['attendance_reason', 'education_phase', 'time_frame', 'attendance_status', 'attendance_type'];
+    var attPins = (attMeta.filters || [])
+      .filter(function (f) { return attConstrained.indexOf(f.column) === -1; })
+      .map(function (f) { return E.resolveFilterOptionId(attMeta, f.column, 'Total'); });
+    var attBody = E.buildQueryBody({
+      eqFilterIds: [E.resolveFilterOptionId(attMeta, 'time_frame', 'Year to date')].concat(attPins),
+      inFilterIdGroups: [attReasonIds, attPhaseIds],
+      location: { level: 'NAT', id: E.locationOptions(attMeta, 'NAT')[0].id },
+      timePeriod: attWeek,
+      indicatorIds: [E.resolveIndicatorId(attMeta, 'session_percent')]
+    });
+    var attJson = await E.runQuery(C.datasets.attendance, attBody);
+    var attRows = E.decodeRows(attMeta, attJson);
+    var attPivot = window.PC_CALC.pivotRows('attendance', attRows);
+
+    var attPhases = ['State-funded primary', 'State-funded secondary', 'State-funded special school'];
+    for (var pIdx = 0; pIdx < attPhases.length; pIdx++) {
+      var ap = attPhases[pIdx];
+      var cell = attPivot.get(ap);
+      if (!cell) {
+        log('SMOKE FAIL: attendance pivot missing phase ' + ap);
+        return;
+      }
+      var a = cell.attendance.n, abs = cell.absence.n, auth = cell.authorisedAbsence.n, unauth = cell.unauthorisedAbsence.n;
+      if (!(a > 0 && a <= 100)) {
+        log('SMOKE FAIL: attendance % out of (0,100] for ' + ap + ': ' + a);
+        return;
+      }
+      if (Math.abs((a + abs) - 100) > 0.5) {
+        log('SMOKE FAIL: attendance + absence not ~100 for ' + ap + ': ' + (a + abs));
+        return;
+      }
+      if (Math.abs((auth + unauth) - abs) > 0.5) {
+        log('SMOKE FAIL: authorised + unauthorised not ~absence for ' + ap + ': ' + (auth + unauth) + ' vs ' + abs);
+        return;
+      }
+    }
+    log('ATTENDANCE OK: week ' + attWeek.label + '; primary attendance % = ' + attPivot.get('State-funded primary').attendance.n);
+
     log('SMOKE PASS');
   } catch (e) {
     log('SMOKE FAIL: ' + (e && e.stack || e));

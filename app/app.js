@@ -161,6 +161,36 @@
     });
   }
 
+  function attendanceBody(meta) {
+    // varied: attendance_reason, education_phase; explicitly constrained (non-Total,
+    // no Total option exists): time_frame. Left ENTIRELY unconstrained (no Total
+    // option exists and none is needed — each attendance_reason value maps 1:1 to
+    // exactly one value of each, confirmed against the live API): attendance_status,
+    // attendance_type.
+    var constrained = ['attendance_reason', 'education_phase', 'time_frame', 'attendance_status', 'attendance_type'];
+    return EES.buildQueryBody({
+      eqFilterIds: [
+        EES.resolveFilterOptionId(meta, 'time_frame', 'Year to date')
+      ].concat(totalPins(meta, constrained)),
+      inFilterIdGroups: [
+        [
+          EES.resolveFilterOptionId(meta, 'attendance_reason', 'Overall attendance'),
+          EES.resolveFilterOptionId(meta, 'attendance_reason', 'Overall absence'),
+          EES.resolveFilterOptionId(meta, 'attendance_reason', 'All authorised'),
+          EES.resolveFilterOptionId(meta, 'attendance_reason', 'All unauthorised')
+        ],
+        [
+          EES.resolveFilterOptionId(meta, 'education_phase', 'Primary'),
+          EES.resolveFilterOptionId(meta, 'education_phase', 'Secondary'),
+          EES.resolveFilterOptionId(meta, 'education_phase', 'Special')
+        ]
+      ],
+      location: currentLocation(meta),
+      timePeriod: CALC.latestWeek(EES.timePeriodOptions(meta)),
+      indicatorIds: [EES.resolveIndicatorId(meta, 'session_percent')]
+    });
+  }
+
   function tableCaption() {
     var yearLabel = (STATE.year && (STATE.year.label || STATE.year.period)) || '';
     var regionLabel = STATE.region === 'All' ? 'All (England)' : STATE.region;
@@ -309,14 +339,16 @@
       return Promise.all([
         EES.runQuery(CFG.datasets.sen, senBody(m.sen)),
         EES.runQuery(CFG.datasets.fsm, fsmBody(m.fsm)),
-        EES.runQuery(CFG.datasets.language, languageBody(m.language))
+        EES.runQuery(CFG.datasets.language, languageBody(m.language)),
+        EES.runQuery(CFG.datasets.attendance, attendanceBody(m.attendance))
       ]);
     }).then(function (res) {
       if (mySeq !== STATE.seq) { return; }
       var pivots = {
         sen: CALC.pivotRows('sen', EES.decodeRows(m.sen, res[0])),
         fsm: CALC.pivotRows('fsm', EES.decodeRows(m.fsm, res[1])),
-        language: CALC.pivotRows('language', EES.decodeRows(m.language, res[2]))
+        language: CALC.pivotRows('language', EES.decodeRows(m.language, res[2])),
+        attendance: CALC.pivotRows('attendance', EES.decodeRows(m.attendance, res[3]))
       };
       STATE.lastTable = CALC.assembleTable(pivots);
       STATE.lastTableCaption = tableCaption();

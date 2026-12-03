@@ -1,8 +1,8 @@
 # Pupil Characteristics by Region
 
 A no-build static web app that reproduces the `Pupil characteristics by Region`
-Excel workbook. It pulls SEN, free-school-meal and first-language figures **live**
-from the DfE [Explore Education Statistics](https://explore-education-statistics.service.gov.uk/)
+Excel workbook. It pulls SEN, free-school-meal, first-language and attendance
+figures **live** from the DfE [Explore Education Statistics](https://explore-education-statistics.service.gov.uk/)
 public API, for a chosen academic year and geography (National / Region / Local
 authority).
 
@@ -32,21 +32,24 @@ line reads `… 0 failed`. `smoke.html` runs one live query end-to-end.
 The app has two views, chosen by a toggle:
 
 - **Characteristics** — the phase × pupil-characteristics table (SEN EHC %, SEN
-  support %, FSM eligible %, first-language-not-English %) for one academic year.
+  support %, FSM eligible %, first-language-not-English %, plus attendance /
+  absence / authorised / unauthorised absence %) for one academic year. The four
+  attendance columns are year-to-date and always reflect the latest published
+  week, independent of the Academic year selector above them (see below).
 - **Pupil numbers** — total pupil headcount by school phase over the seven most
   recent academic years (derived from live metadata, so it auto-advances), with a
   line chart of each phase indexed to 100 at the earliest year.
 
 | File | Role |
 |---|---|
-| `app/config.js` | API base URL + the four EES dataset IDs |
+| `app/config.js` | API base URL + the five EES dataset IDs |
 | `app/ees.js` | the only file that calls the API: meta load + cache, query, decode |
 | `app/calc.js` | pure logic: geo-level derivation, phase-label mapping, pivots, table + trend assembly |
 | `app/trendchart.js` | hand-built static SVG line chart for the Pupil numbers view |
 | `app/regions.js` | static region → local-authority lookup |
 | `app/app.js` | selectors + view toggle → queries → table / chart render |
 
-### The four metrics
+### The metrics
 
 | Column | Source | Definition |
 |---|---|---|
@@ -54,6 +57,7 @@ The app has two views, chosen by a toggle:
 | SEN: SEN support | SEN dataset | as above, `sen_provision = SEN support / SEN without an EHC plan` |
 | FSM eligible | FSM dataset | `pupil_percent`, `fsm_breakdown = FSM eligible - performance table metric`, `fsm_eligibility = FSM eligible` |
 | First language other than English | first-language dataset | computed: `other ÷ (English + other + Unknown) × 100` (the dataset has no percentage indicator); all school-characteristic dimensions pinned to `Total` |
+| Attendance / absence / authorised / unauthorised absence | attendance dataset | `session_percent`, `attendance_reason = Overall attendance / Overall absence / All authorised / All unauthorised`, `time_frame = Year to date` (a DfE-precomputed cumulative figure, not computed here); `attendance_status`/`attendance_type` are left unconstrained (each `attendance_reason` maps 1:1 to one value of each) |
 
 ## Refreshing dataset IDs
 
@@ -68,6 +72,13 @@ DfE occasionally republishes datasets under new IDs. To update:
    the Pupil numbers view; its `id` goes in `app/config.js` as `datasets.pupilNumbers`.
 3. Put their `id` values into `app/config.js`.
 4. Reload `tests.html` and `smoke.html` to confirm.
+
+**The attendance dataset (`datasets.attendance`, "Reasons for absence and attendance") works
+differently** — unlike the other four, DfE republishes it under the *same* id every week and just
+bumps an internal `version` field (confirmed: `4.4`→`4.5` between two checks minutes apart in the
+same session). It normally needs no manual refresh. It also only ever holds the current academic
+year's published weeks (currently 11, `2026 Week 37`–`2026 Week 47`) — there is no multi-year
+history for it, unlike the other four.
 
 ## Deploy
 

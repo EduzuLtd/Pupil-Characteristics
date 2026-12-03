@@ -133,8 +133,8 @@
 
   function loadAllMeta() {
     var d = CFG.datasets;
-    return Promise.all([loadMeta(d.sen), loadMeta(d.fsm), loadMeta(d.language)]).then(function (a) {
-      return { sen: a[0], fsm: a[1], language: a[2] };
+    return Promise.all([loadMeta(d.sen), loadMeta(d.fsm), loadMeta(d.language), loadMeta(d.attendance)]).then(function (a) {
+      return { sen: a[0], fsm: a[1], language: a[2], attendance: a[3] };
     });
   }
 

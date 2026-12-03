@@ -133,7 +133,16 @@
 
   function loadAllMeta() {
     var d = CFG.datasets;
-    return Promise.all([loadMeta(d.sen), loadMeta(d.fsm), loadMeta(d.language), loadMeta(d.attendance)]).then(function (a) {
+    // The attendance dataset's meta load is isolated: unlike sen/fsm/language
+    // (stable annual census datasets, allowed to fail together), it is
+    // republished weekly and a failure here must not block the other three —
+    // callers see `attendance: null` and degrade their attendance columns
+    // instead of losing every metric.
+    var attendanceMeta = loadMeta(d.attendance).catch(function (e) {
+      console.warn('loadAllMeta: attendance meta failed to load: ' + (e && e.message || e));
+      return null;
+    });
+    return Promise.all([loadMeta(d.sen), loadMeta(d.fsm), loadMeta(d.language), attendanceMeta]).then(function (a) {
       return { sen: a[0], fsm: a[1], language: a[2], attendance: a[3] };
     });
   }

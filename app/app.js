@@ -341,12 +341,15 @@
       // — a query error, a label miss after a weekly DfE republish, latestWeek
       // throwing on an empty period list — must not blank out the other three,
       // stable metrics. It degrades to an empty Map (every cell n/a) instead.
-      var attendancePivot = EES.runQuery(CFG.datasets.attendance, attendanceBody(m.attendance))
-        .then(function (res) { return CALC.pivotRows('attendance', EES.decodeRows(m.attendance, res)); })
-        .catch(function (e) {
-          console.warn('attendance query failed, attendance columns will show n/a: ' + (e && e.message || e));
-          return new Map();
-        });
+      var attendancePivot = Promise.resolve().then(function () {
+        if (!m.attendance) { throw new Error('attendance meta unavailable'); }
+        return EES.runQuery(CFG.datasets.attendance, attendanceBody(m.attendance));
+      }).then(function (res) {
+        return CALC.pivotRows('attendance', EES.decodeRows(m.attendance, res));
+      }).catch(function (e) {
+        console.warn('attendance query failed, attendance columns will show n/a: ' + (e && e.message || e));
+        return new Map();
+      });
       return Promise.all([
         EES.runQuery(CFG.datasets.sen, senBody(m.sen)),
         EES.runQuery(CFG.datasets.fsm, fsmBody(m.fsm)),

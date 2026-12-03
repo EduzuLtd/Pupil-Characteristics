@@ -336,11 +336,22 @@
     // below can handle, instead of an uncaught exception that leaves a stale
     // table under the new selection.
     return Promise.resolve().then(function () {
+      // The attendance dataset is republished weekly (unlike the annual SEN/FSM/
+      // EAL census datasets) and is isolated in its own .catch: a failure there
+      // — a query error, a label miss after a weekly DfE republish, latestWeek
+      // throwing on an empty period list — must not blank out the other three,
+      // stable metrics. It degrades to an empty Map (every cell n/a) instead.
+      var attendancePivot = EES.runQuery(CFG.datasets.attendance, attendanceBody(m.attendance))
+        .then(function (res) { return CALC.pivotRows('attendance', EES.decodeRows(m.attendance, res)); })
+        .catch(function (e) {
+          console.warn('attendance query failed, attendance columns will show n/a: ' + (e && e.message || e));
+          return new Map();
+        });
       return Promise.all([
         EES.runQuery(CFG.datasets.sen, senBody(m.sen)),
         EES.runQuery(CFG.datasets.fsm, fsmBody(m.fsm)),
         EES.runQuery(CFG.datasets.language, languageBody(m.language)),
-        EES.runQuery(CFG.datasets.attendance, attendanceBody(m.attendance))
+        attendancePivot
       ]);
     }).then(function (res) {
       if (mySeq !== STATE.seq) { return; }
@@ -348,7 +359,7 @@
         sen: CALC.pivotRows('sen', EES.decodeRows(m.sen, res[0])),
         fsm: CALC.pivotRows('fsm', EES.decodeRows(m.fsm, res[1])),
         language: CALC.pivotRows('language', EES.decodeRows(m.language, res[2])),
-        attendance: CALC.pivotRows('attendance', EES.decodeRows(m.attendance, res[3]))
+        attendance: res[3]
       };
       STATE.lastTable = CALC.assembleTable(pivots);
       STATE.lastTableCaption = tableCaption();

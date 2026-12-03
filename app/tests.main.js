@@ -80,16 +80,23 @@ runTests(function () {
 
   // latestWeek: must sort by (period, code) together — code alone would misorder
   // across a calendar-year rollover (period rolls 2026->2027 in January while
-  // code resets to W01).
+  // code resets to W2 — DfE's real codes are NOT zero-padded, confirmed live:
+  // dataset 63629501 version 3.20 has "W2".."W9" then "W10".."W30", so a string
+  // compare of codes within the SAME period is also wrong ("W9" > "W30").
   var rollover = [
     { period: '2026', code: 'W50', label: '2026 Week 50' },
-    { period: '2027', code: 'W05', label: '2027 Week 5' },
+    { period: '2027', code: 'W5', label: '2027 Week 5' },
     { period: '2026', code: 'W49', label: '2026 Week 49' }
   ];
   assertEqual('latestWeek picks the later period, not the lexically later code',
     C.latestWeek(rollover).label, '2027 Week 5');
   assertEqual('latestWeek within one period picks the highest code',
     C.latestWeek(rollover.slice(0, 1).concat(rollover.slice(2))).label, '2026 Week 50');
+  assertEqual('latestWeek compares unpadded codes numerically, not lexically',
+    C.latestWeek([
+      { period: '2026', code: 'W9', label: '2026 Week 9' },
+      { period: '2026', code: 'W10', label: '2026 Week 10' }
+    ]).label, '2026 Week 10');
 
   // pivotRows duplicate-detection (I4): a collapsed cross-product would otherwise
   // write two differing values to one (phase, slot) and silently keep the last.

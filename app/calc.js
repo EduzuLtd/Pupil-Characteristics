@@ -215,11 +215,14 @@
   // The single latest time period, sorted by (period, code) together — code
   // alone would misorder across a calendar-year rollover (the weekly attendance
   // dataset's `period` is the DfE calendar year, which rolls over mid-academic-
-  // year while `code`, e.g. "W37", resets).
+  // year while `code`, e.g. "W37", resets). DfE's week codes are NOT zero-padded
+  // ("W2".."W9" then "W10".."W30" — confirmed live), so the code itself must be
+  // compared as a number, not as a string ("W9" > "W30" lexically).
+  function weekNum(code) { return parseInt(String(code).replace(/\D/g, ''), 10); }
   function latestWeek(timePeriodOptions) {
     var sorted = (timePeriodOptions || []).slice().sort(function (a, b) {
       if (a.period !== b.period) { return a.period < b.period ? 1 : -1; }
-      return a.code < b.code ? 1 : (a.code > b.code ? -1 : 0);
+      return weekNum(b.code) - weekNum(a.code);
     });
     if (!sorted.length) { throw new Error('latestWeek: no time periods'); }
     var first = sorted[0];

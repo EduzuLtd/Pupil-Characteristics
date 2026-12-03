@@ -35,12 +35,6 @@ window.PC_FIX = {
   attendanceRows: [
     { filters: { attendance_reason: 'Overall attendance', education_phase: 'Primary' },
       values: { session_percent: { n: 95.5, raw: '95.5' } } },
-    { filters: { attendance_reason: 'Overall absence', education_phase: 'Primary' },
-      values: { session_percent: { n: 4.5, raw: '4.5' } } },
-    { filters: { attendance_reason: 'All authorised', education_phase: 'Primary' },
-      values: { session_percent: { n: 3.19, raw: '3.19' } } },
-    { filters: { attendance_reason: 'All unauthorised', education_phase: 'Primary' },
-      values: { session_percent: { n: 1.3, raw: '1.3' } } },
     { filters: { attendance_reason: 'Overall attendance', education_phase: 'Special' },
       values: { session_percent: { n: 87.75, raw: '87.75' } } },
     { filters: { attendance_reason: 'Overall attendance', education_phase: 'Secondary' },

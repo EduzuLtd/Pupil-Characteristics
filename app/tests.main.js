@@ -7,7 +7,7 @@ runTests(function () {
   assertEqual('CANONICAL_PHASES[2]', C.CANONICAL_PHASES[2], 'State-funded alternative provision');
   assertEqual('CANONICAL_PHASES last', C.CANONICAL_PHASES[7], 'Total');
   assertEqual('METRICS keys', C.METRICS.map(function (m) { return m.key; }).join(','),
-    'senEhc,senSupport,fsmEligible,eal,attendance,absence,authorisedAbsence,unauthorisedAbsence');
+    'senEhc,senSupport,fsmEligible,eal,attendance');
 
   assertEqual('deriveGeoLevel none', C.deriveGeoLevel('All', 'All'), 'NAT');
   assertEqual('deriveGeoLevel empty', C.deriveGeoLevel('', ''), 'NAT');
@@ -59,9 +59,6 @@ runTests(function () {
 
   var attPivot = C.pivotRows('attendance', window.PC_FIX.attendanceRows);
   assertClose('pivot attendance primary', attPivot.get('State-funded primary').attendance.n, 95.5, 1e-9);
-  assertClose('pivot absence primary', attPivot.get('State-funded primary').absence.n, 4.5, 1e-9);
-  assertClose('pivot authorised primary', attPivot.get('State-funded primary').authorisedAbsence.n, 3.19, 1e-9);
-  assertClose('pivot unauthorised primary', attPivot.get('State-funded primary').unauthorisedAbsence.n, 1.3, 1e-9);
   assertClose('pivot attendance special (aliased)', attPivot.get('State-funded special school').attendance.n, 87.75, 1e-9);
   assertEqual('pivot attendance suppressed secondary', attPivot.get('State-funded secondary').attendance.n, null);
   assert('pivot attendance keeps All schools unaliased, not merged into Total', attPivot.has('All schools') && !attPivot.has('Total'));
@@ -131,7 +128,7 @@ runTests(function () {
   var table = C.assembleTable({ sen: senPivot, fsm: fsmPivot, language: langPivot, attendance: attPivot });
   var secondary = table.filter(function (r) { return r.phase === 'State-funded secondary'; })[0];
   assert('table has secondary row', !!secondary);
-  assertEqual('secondary cell count', secondary.cells.length, 8);
+  assertEqual('secondary cell count', secondary.cells.length, 5);
   assertClose('secondary senEhc cell', secondary.cells[0].n, 3.51088699954, 1e-9);
   assertClose('secondary eal cell', secondary.cells[3].n, 15.73451865519085, 1e-7);
 

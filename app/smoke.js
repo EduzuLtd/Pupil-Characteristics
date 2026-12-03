@@ -160,12 +160,6 @@
     // changes every week it is run, unlike the annual SEN/FSM/EAL anchors above) ---
     var attMeta = metas.attendance;
     var attWeek = window.PC_CALC.latestWeek(E.timePeriodOptions(attMeta));
-    var attReasonIds = [
-      E.resolveFilterOptionId(attMeta, 'attendance_reason', 'Overall attendance'),
-      E.resolveFilterOptionId(attMeta, 'attendance_reason', 'Overall absence'),
-      E.resolveFilterOptionId(attMeta, 'attendance_reason', 'All authorised'),
-      E.resolveFilterOptionId(attMeta, 'attendance_reason', 'All unauthorised')
-    ];
     var attPhaseIds = [
       E.resolveFilterOptionId(attMeta, 'education_phase', 'Primary'),
       E.resolveFilterOptionId(attMeta, 'education_phase', 'Secondary'),
@@ -176,8 +170,11 @@
       .filter(function (f) { return attConstrained.indexOf(f.column) === -1; })
       .map(function (f) { return E.resolveFilterOptionId(attMeta, f.column, 'Total'); });
     var attBody = E.buildQueryBody({
-      eqFilterIds: [E.resolveFilterOptionId(attMeta, 'time_frame', 'Year to date')].concat(attPins),
-      inFilterIdGroups: [attReasonIds, attPhaseIds],
+      eqFilterIds: [
+        E.resolveFilterOptionId(attMeta, 'time_frame', 'Year to date'),
+        E.resolveFilterOptionId(attMeta, 'attendance_reason', 'Overall attendance')
+      ].concat(attPins),
+      inFilterIdGroups: [attPhaseIds],
       location: { level: 'NAT', id: E.locationOptions(attMeta, 'NAT')[0].id },
       timePeriod: attWeek,
       indicatorIds: [E.resolveIndicatorId(attMeta, 'session_percent')]
@@ -194,17 +191,9 @@
         log('SMOKE FAIL: attendance pivot missing phase ' + ap);
         return;
       }
-      var a = cell.attendance.n, abs = cell.absence.n, auth = cell.authorisedAbsence.n, unauth = cell.unauthorisedAbsence.n;
+      var a = cell.attendance.n;
       if (!(a > 0 && a <= 100)) {
         log('SMOKE FAIL: attendance % out of (0,100] for ' + ap + ': ' + a);
-        return;
-      }
-      if (Math.abs((a + abs) - 100) > 0.5) {
-        log('SMOKE FAIL: attendance + absence not ~100 for ' + ap + ': ' + (a + abs));
-        return;
-      }
-      if (Math.abs((auth + unauth) - abs) > 0.5) {
-        log('SMOKE FAIL: authorised + unauthorised not ~absence for ' + ap + ': ' + (auth + unauth) + ' vs ' + abs);
         return;
       }
     }

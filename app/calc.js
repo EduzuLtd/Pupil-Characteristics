@@ -22,10 +22,7 @@
     { key: 'senSupport', label: 'SEN support %' },
     { key: 'fsmEligible', label: 'FSM eligible %' },
     { key: 'eal', label: 'First language not English %' },
-    { key: 'attendance', label: 'Attendance % (latest, YTD)' },
-    { key: 'absence', label: 'Absence % (latest, YTD)' },
-    { key: 'authorisedAbsence', label: 'Authorised absence % (YTD)' },
-    { key: 'unauthorisedAbsence', label: 'Unauthorised absence % (YTD)' }
+    { key: 'attendance', label: 'Attendance % (latest, YTD)' }
   ];
 
   function isSet(v) { return !!v && v !== 'All'; }
@@ -67,10 +64,7 @@
   };
 
   var ATTENDANCE_REASON_TO_METRIC = {
-    'Overall attendance': 'attendance',
-    'Overall absence': 'absence',
-    'All authorised': 'authorisedAbsence',
-    'All unauthorised': 'unauthorisedAbsence'
+    'Overall attendance': 'attendance'
   };
 
   function ensure(map, phase) {
@@ -165,7 +159,7 @@
         var src;
         if (m.key === 'senEhc' || m.key === 'senSupport') { src = pivots.sen.get(phase); }
         else if (m.key === 'fsmEligible') { src = pivots.fsm.get(phase); }
-        else if (m.key === 'attendance' || m.key === 'absence' || m.key === 'authorisedAbsence' || m.key === 'unauthorisedAbsence') { src = pivots.attendance.get(phase); }
+        else if (m.key === 'attendance') { src = pivots.attendance.get(phase); }
         else { src = pivots.language.get(phase); }
         var cell = src && src[m.key];
         if (cell && typeof cell.n === 'number') { return { key: m.key, n: cell.n, raw: cell.raw }; }

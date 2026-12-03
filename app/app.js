@@ -162,23 +162,19 @@
   }
 
   function attendanceBody(meta) {
-    // varied: attendance_reason, education_phase; explicitly constrained (non-Total,
-    // no Total option exists): time_frame. Left ENTIRELY unconstrained (no Total
-    // option exists and none is needed — each attendance_reason value maps 1:1 to
-    // exactly one value of each, confirmed against the live API): attendance_status,
-    // attendance_type.
+    // varied: education_phase; explicitly constrained (non-Total, no Total
+    // option exists for either): attendance_reason (pinned to the one value
+    // we show), time_frame. Left ENTIRELY unconstrained (no Total option
+    // exists and none is needed — each attendance_reason value maps 1:1 to
+    // exactly one value of each, confirmed against the live API):
+    // attendance_status, attendance_type.
     var constrained = ['attendance_reason', 'education_phase', 'time_frame', 'attendance_status', 'attendance_type'];
     return EES.buildQueryBody({
       eqFilterIds: [
-        EES.resolveFilterOptionId(meta, 'time_frame', 'Year to date')
+        EES.resolveFilterOptionId(meta, 'time_frame', 'Year to date'),
+        EES.resolveFilterOptionId(meta, 'attendance_reason', 'Overall attendance')
       ].concat(totalPins(meta, constrained)),
       inFilterIdGroups: [
-        [
-          EES.resolveFilterOptionId(meta, 'attendance_reason', 'Overall attendance'),
-          EES.resolveFilterOptionId(meta, 'attendance_reason', 'Overall absence'),
-          EES.resolveFilterOptionId(meta, 'attendance_reason', 'All authorised'),
-          EES.resolveFilterOptionId(meta, 'attendance_reason', 'All unauthorised')
-        ],
         [
           EES.resolveFilterOptionId(meta, 'education_phase', 'Primary'),
           EES.resolveFilterOptionId(meta, 'education_phase', 'Secondary'),

@@ -32,10 +32,10 @@ line reads `… 0 failed`. `smoke.html` runs one live query end-to-end.
 The app has two views, chosen by a toggle:
 
 - **Characteristics** — the phase × pupil-characteristics table (SEN EHC %, SEN
-  support %, FSM eligible %, first-language-not-English %, plus attendance /
-  absence / authorised / unauthorised absence %) for one academic year. The four
-  attendance columns are year-to-date and always reflect the latest published
-  week, independent of the Academic year selector above them (see below).
+  support %, FSM eligible %, first-language-not-English %, plus attendance %)
+  for one academic year. The attendance column is year-to-date and always
+  reflects the latest published week, independent of the Academic year
+  selector above it (see below).
 - **Pupil numbers** — total pupil headcount by school phase over the seven most
   recent academic years (derived from live metadata, so it auto-advances), with a
   line chart of each phase indexed to 100 at the earliest year.
@@ -57,7 +57,7 @@ The app has two views, chosen by a toggle:
 | SEN: SEN support | SEN dataset | as above, `sen_provision = SEN support / SEN without an EHC plan` |
 | FSM eligible | FSM dataset | `pupil_percent`, `fsm_breakdown = FSM eligible - performance table metric`, `fsm_eligibility = FSM eligible` |
 | First language other than English | first-language dataset | computed: `other ÷ (English + other + Unknown) × 100` (the dataset has no percentage indicator); all school-characteristic dimensions pinned to `Total` |
-| Attendance / absence / authorised / unauthorised absence | attendance dataset | `session_percent`, `attendance_reason = Overall attendance / Overall absence / All authorised / All unauthorised`, `time_frame = Year to date` (a DfE-precomputed cumulative figure, not computed here); `attendance_status`/`attendance_type` are left unconstrained (each `attendance_reason` maps 1:1 to one value of each) |
+| Attendance | attendance dataset | `session_percent`, `attendance_reason = Overall attendance`, `time_frame = Year to date` (a DfE-precomputed cumulative figure, not computed here); `attendance_status`/`attendance_type` are left unconstrained (each `attendance_reason` maps 1:1 to one value of each) |
 
 ## Refreshing dataset IDs
 
